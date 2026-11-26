@@ -27,6 +27,7 @@ import javax.annotation.Nullable;
 
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.ResourceLocation;
 
 public class ItemStackUtil {
 
@@ -40,7 +41,9 @@ public class ItemStackUtil {
 	
 	public static String getItemName(final ItemStack stack) {
 		final Item item = stack.getItem();
-		final String itemName = MCHelper.nameOf(item);
+		// The registry directly: MCHelper is client only, and this is used on both sides
+		final ResourceLocation res = Item.REGISTRY.getNameForObject(item);
+		final String itemName = res != null ? res.toString() : null;
 
 		if (itemName != null) {
 			final StringBuilder builder = new StringBuilder();

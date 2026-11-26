@@ -80,7 +80,8 @@ public final class XorShiftRandom extends Random {
 	@Override
 	public void nextBytes(final byte[] bytes) {
 		for (int i = 0, len = bytes.length; i < len;) {
-			long rnd = nextInt();
+			// 8 bytes from each long (nextInt left the top 4 as sign extension)
+			long rnd = nextLong();
 			for (int n = Math.min(len - i, 8); n-- > 0; rnd >>>= 8) {
 				bytes[i++] = (byte) rnd;
 			}

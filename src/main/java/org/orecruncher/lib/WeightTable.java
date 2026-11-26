@@ -25,6 +25,7 @@
 package org.orecruncher.lib;
 
 import java.util.Random;
+import java.util.function.Predicate;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -39,6 +40,11 @@ import org.orecruncher.lib.random.XorShiftRandom;
  */
 public class WeightTable<T> extends ObjectArray<WeightTable.IItem<? extends T>> {
 
+	/**
+	 * @deprecated The thread that loaded this class's generator, shared with every thread; use
+	 *             XorShiftRandom.current(). Kept for subclasses.
+	 */
+	@Deprecated
 	protected static final Random RANDOM = XorShiftRandom.current();
 
 	protected int totalWeight = 0;
@@ -87,13 +93,42 @@ public class WeightTable<T> extends ObjectArray<WeightTable.IItem<? extends T>> 
 		return super.add(entry);
 	}
 
+	// Removals recount the total, or next() would draw past the entries left (removeAll and retainAll use removeIf)
+	@Override
+	public boolean remove(@Nonnull final Object o) {
+		final boolean result = super.remove(o);
+		recountWeight();
+		return result;
+	}
+
+	@Override
+	public boolean removeIf(@Nonnull final Predicate<? super WeightTable.IItem<? extends T>> pred) {
+		final boolean result = super.removeIf(pred);
+		recountWeight();
+		return result;
+	}
+
+	@Override
+	public void clear() {
+		super.clear();
+		this.totalWeight = 0;
+	}
+
+	private void recountWeight() {
+		int total = 0;
+		for (int i = 0; i < this.insertionIdx; i++)
+			total += ((WeightTable.IItem<?>) this.data[i]).getWeight();
+		this.totalWeight = total;
+	}
+
 	@SuppressWarnings("unchecked")
 	@Nullable
 	public T next() {
 		if (this.totalWeight <= 0)
 			return null;
 
-		int targetWeight = RANDOM.nextInt(this.totalWeight);
+		// The calling thread's generator: RANDOM is one thread's, and XorShiftRandom isn't thread safe
+		int targetWeight = XorShiftRandom.current().nextInt(this.totalWeight);
 
 		WeightTable.IItem<T> selected = null;
 		int i = -1;

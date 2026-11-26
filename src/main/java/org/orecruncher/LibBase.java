@@ -89,6 +89,8 @@ public class LibBase {
 
 	@EventHandler
 	public void preInit(@Nonnull final FMLPreInitializationEvent event) {
+		// Forge has read orelib.cfg into LibOptions by now; this was only applied when changed in the config screen
+		log().setDebug(LibOptions.logging.enableLogging);
 		proxy.preInit(event);
 	}
 

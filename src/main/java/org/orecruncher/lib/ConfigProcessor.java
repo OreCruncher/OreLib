@@ -83,7 +83,7 @@ public final class ConfigProcessor {
 	@Retention(RetentionPolicy.RUNTIME)
 	@Target({ ElementType.FIELD })
 	public static @interface RangeFloat {
-		float min() default Float.MIN_VALUE;
+		float min() default -Float.MAX_VALUE; // Float.MIN_VALUE is the smallest positive float
 
 		float max() default Float.MAX_VALUE;
 	}
@@ -158,7 +158,7 @@ public final class ConfigProcessor {
 						field.set(parameters, config.getInt(property, category, dv, minInt, maxInt, comment));
 						prop.setValue(field.getInt(parameters));
 					} else if (fieldValue instanceof Float) {
-						float minFloat = Float.MIN_VALUE;
+						float minFloat = -Float.MAX_VALUE;
 						float maxFloat = Float.MAX_VALUE;
 						final RangeFloat mmf = field.getAnnotation(RangeFloat.class);
 						if (mmf != null) {

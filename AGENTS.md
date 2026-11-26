@@ -13,6 +13,15 @@ config fix.
 - `LibInfo.VERSION` and `UPDATE_URL` come from the generated `org.orecruncher.Tags` (`injectTags`, from
   `gradle.properties`), which replaced FG2's `@VERSION@`/`@UPDATEURL@` tokens.
 - Jars aren't signed: the certificate fingerprint check was dropped in 3.6.0.2.
+- Tests: `./gradlew test` (JUnit 5, `src/test`), plain unit tests with no game running; code that needs the game's
+  translations (`Localization`, so `MinecraftClock`) can't be loaded there.
+
+## Expression engine (`lib/expression`)
+- Dynamic Surroundings' condition scripts run through `ExpressionCache`. A variant that reads a live value
+  (`Dynamic.*`) refreshes in every accessor, `compareTo` included: comparisons read the value directly, and a stale
+  one made `dim.id == -1` never match.
+- A script that fails to compile or evaluate is cached as an error value (false, 0, its message as text) and listed
+  on the naughty list, logged once.
 - Trying a build in Dynamic Surroundings before it is on CurseForge: in that repository,
   `./gradlew runClient -Porelib_jar=C:/repos/OreLib/build/libs/orelib-forge-1.12.2-<version>.jar`
   (`runObfClient` doesn't copy a local jar into its mods folder).

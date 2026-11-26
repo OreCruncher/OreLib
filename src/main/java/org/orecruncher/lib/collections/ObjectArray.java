@@ -48,7 +48,8 @@ public class ObjectArray<T> implements Collection<T> {
 	}
 
 	private void resize() {
-		final Object[] t = new Object[this.data.length * 2];
+		// At least one slot: an array made with size 0 would otherwise stay at 0
+		final Object[] t = new Object[Math.max(this.data.length * 2, 1)];
 		System.arraycopy(this.data, 0, t, 0, this.data.length);
 		this.data = t;
 	}

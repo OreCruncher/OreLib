@@ -5,6 +5,23 @@
 **Fixes**
 * "Unable to parse configuration" errors on first launch: text and list options were left without their language key,
   restart flags and hidden setting until the next launch
+* Script conditions comparing a game variable on the left (`dim.id == -1`, `dim.name == '...'`, `player.Y < 33`) used
+  a stale value, so they matched wrongly or never (Dynamic Surroundings' Nether sounds never played)
+* A script that compiles but fails when evaluated (comparing a number with text) is logged once and treated as false,
+  instead of throwing every time it is checked; scripts starting with `)` or `,` give an error message, not a crash
+* The daily seed (auroras, weather) changed every 24 minutes instead of once a day
+* Log messages containing `%` with nothing to fill in threw instead of logging
+* The debug logging option now applies at startup, not only after changing it in the config screen
+* Blending is restored in full after drawing (the alpha factors were left out of step with Minecraft's cache)
+* Shader programs no longer report an error when the driver writes a success message to the program log
+* The clock shows midnight as 12 AM (was 0)
+* Float options without a minimum can hold 0 and negative values
+* Loading named languages loaded nothing
+* XorShiftRandom.nextBytes left half of each 8 bytes unfilled
+* EmptyList and EmptySet follow the java.util List and Set contracts (equals, hashCode, toArray, iterators)
+* Item names and Translations.load no longer need client-only classes on a dedicated server; RayTrace is marked client
+  only
+* WeightTable keeps its total right after removals, and each thread draws with its own random generator
 
 **Changes**
 * Built with RetroFuturaGradle (was ForgeGradle 2.3)

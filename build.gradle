@@ -53,6 +53,19 @@ tasks.named('injectTags', InjectTagsTask).configure {
     outputClassName.set("${propertyString('mod_group')}.Tags")
 }
 
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+    useJUnitPlatform()
+}
+
 processResources {
     def props = [
             version  : propertyString('mod_version'),

@@ -85,6 +85,13 @@ public final class Dynamic {
 			update();
 			return super.add(term);
 		}
+
+		// Comparisons (==, <, MAX, ONEOF...) read the value directly, so it has to be current
+		@Override
+		public int compareTo(@Nonnull final IVariant variant) {
+			update();
+			return super.compareTo(variant);
+		}
 	}
 
 	public final static class DynamicString extends StringValue implements IDynamicVariant {
@@ -136,6 +143,13 @@ public final class Dynamic {
 			update();
 			return super.add(term);
 		}
+
+		// Comparisons (==, <, MAX, ONEOF...) read the value directly, so it has to be current
+		@Override
+		public int compareTo(@Nonnull final IVariant variant) {
+			update();
+			return super.compareTo(variant);
+		}
 	}
 
 	public final static class DynamicBoolean extends BooleanValue implements IDynamicVariant {
@@ -186,6 +200,13 @@ public final class Dynamic {
 		public IVariant add(@Nonnull final IVariant term) {
 			update();
 			return super.add(term);
+		}
+
+		// Comparisons (==, <, MAX, ONEOF...) read the value directly, so it has to be current
+		@Override
+		public int compareTo(@Nonnull final IVariant variant) {
+			update();
+			return super.compareTo(variant);
 		}
 	}
 }

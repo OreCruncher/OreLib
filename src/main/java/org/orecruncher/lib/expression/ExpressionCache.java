@@ -118,11 +118,44 @@ public final class ExpressionCache {
 				this.cache.put(expression, exp);
 			}
 		} catch (final Throwable t) {
-			this.naughtyList.add(expression);
-			this.cache.put(expression, exp = new StringValue(t.getMessage()));
-			this.logger.warn("Unable to compile [%s]: %s", expression, t.getMessage());
+			exp = fail(expression, "compile", t);
 		}
 		return exp;
+	}
+
+	/**
+	 * Records a script that can't be compiled or evaluated: logged once, listed on the naughty list, and cached as an
+	 * error value from then on.
+	 */
+	@Nonnull
+	private ErrorValue fail(@Nonnull final String expression, @Nonnull final String stage, @Nonnull final Throwable t) {
+		final ErrorValue error = new ErrorValue(t);
+		this.naughtyList.add(expression);
+		this.cache.put(expression, error);
+		this.logger.warn("Unable to %s [%s]: %s", stage, expression, error.asString());
+		return error;
+	}
+
+	/**
+	 * The result of a script that failed: carries the error text for diagnostics, and reads as false and 0 wherever
+	 * it is used.
+	 */
+	private static final class ErrorValue extends StringValue {
+
+		ErrorValue(@Nonnull final Throwable t) {
+			// Some exceptions (an NPE, say) carry no message
+			super(t.getMessage() != null ? t.getMessage() : t.toString());
+		}
+
+		@Override
+		public float asNumber() {
+			return 0F;
+		}
+
+		@Override
+		public boolean asBoolean() {
+			return false;
+		}
 	}
 
 	/**
@@ -133,7 +166,13 @@ public final class ExpressionCache {
 	 */
 	@Nonnull
 	public IVariant eval(@Nonnull final String script) {
-		return compile(script.intern()).eval();
+		final String expression = script.intern();
+		try {
+			return compile(expression).eval();
+		} catch (final Throwable t) {
+			// Compiles but can't be evaluated, such as comparing a number to text: dim.id == 'nether'
+			return fail(expression, "evaluate", t);
+		}
 	}
 
 	/**

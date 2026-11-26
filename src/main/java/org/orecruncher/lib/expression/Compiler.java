@@ -158,7 +158,8 @@ public final class Compiler {
 			} else if (Character.isLetter(token.charAt(0))) {
 				stack.push(token);
 			} else if (",".equals(token)) {
-				if (this.operators.containsKey(previousToken)) {
+				// previousToken is null for a leading ',' (the operator table can't look up null)
+				if (previousToken != null && this.operators.containsKey(previousToken)) {
 					throw new ExpressionException("Missing parameter(s) for operator " + previousToken
 							+ " at character position " + (tokenizer.getPos() - 1 - previousToken.length()));
 				}
@@ -195,7 +196,7 @@ public final class Compiler {
 				}
 				stack.push(token);
 			} else if (")".equals(token)) {
-				if (this.operators.containsKey(previousToken)) {
+				if (previousToken != null && this.operators.containsKey(previousToken)) {
 					throw new ExpressionException("Missing parameter(s) for operator " + previousToken
 							+ " at character position " + (tokenizer.getPos() - 1 - previousToken.length()));
 				}
