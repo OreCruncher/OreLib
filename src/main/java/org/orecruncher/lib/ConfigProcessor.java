@@ -181,6 +181,12 @@ public final class ConfigProcessor {
 								StringUtils.split(defaultValue, ','), comment));
 					}
 
+					// getString and getStringList create a missing property without handing it back, so on a
+					// fresh config prop was still null here for String and String[] options
+					prop = cat.get(property);
+					if (prop == null)
+						continue; // A field type this processor doesn't handle
+
 					// Configure other settings
 					if (!StringUtils.isEmpty(language))
 						prop.setLanguageKey(language);
