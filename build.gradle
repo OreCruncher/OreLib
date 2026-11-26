@@ -1,113 +1,94 @@
-buildscript {
-    repositories {
-        jcenter()
-        maven { url = "http://files.minecraftforge.net/maven" }
-    }
-    dependencies {
-        classpath 'net.minecraftforge.gradle:ForgeGradle:2.3-SNAPSHOT'
-    }
+// Based on CleanroomMC's TemplateDevEnv (https://github.com/CleanroomMC/TemplateDevEnv),
+// MIT License, Copyright (c) 2022 CleanroomMC.
+//
+// RetroFuturaGradle sets up 1.12.2 (Forge 14.23.5) itself; Gradle runs on JDK 25 (RFG is compiled for it), and the
+// mod is compiled and run with a Java 8 toolchain (an installed one, or one Gradle downloads).
+
+import com.gtnewhorizons.retrofuturagradle.mcp.InjectTagsTask
+
+plugins {
+    id 'java'
+    id 'java-library'
+    id 'org.jetbrains.gradle.plugin.idea-ext' version '1.4.1'
+    id 'com.gtnewhorizons.retrofuturagradle' version '2.0.3'
 }
 
-if (file('secrets.properties').exists()) {
-	println "Loading parameters from secrets.properties"
-	ext.secrets = new Properties()
-	file('secrets.properties').withReader {secrets.load(it)}
+apply from: 'gradle/scripts/helpers.gradle'
+
+version = propertyString('mod_version')
+group = propertyString('mod_group')
+
+base {
+    archivesName.set("${propertyString('archives_name')}-forge-${propertyString('minecraft_version')}")
 }
 
-allprojects {
+java {
+    toolchain {
+        languageVersion.set(JavaLanguageVersion.of(8))
+    }
+    withSourcesJar()
+}
 
-	apply plugin: 'net.minecraftforge.gradle.forge'
-	apply from: 'configuration.gradle'
-	
-	sourceCompatibility = targetCompatibility = JavaVersion.VERSION_1_8
-	compileJava {
-	    sourceCompatibility = targetCompatibility = JavaVersion.VERSION_1_8
-	}
-	
-	minecraft {
-	    runDir = "run"
-	    replace '@VERSION@', project.ext.modVersion
-	    replace '@FINGERPRINT@', project.ext.fingerprint
-	    replace '@UPDATEURL@', project.ext.updateurl
-	    mappings = project.ext.snapshot
-	}
-	
-	jar {
-	    manifest {
-	        attributes 'Maven-Artifact': "${project.group}:${project.archivesBaseName}:${project.version}"
-	    }
-	}
-	
-	processResources {
-	    // this will ensure that this task is redone when the versions change.
-	    inputs.property "version", project.version
-	    inputs.property "mcversion", project.minecraft.version
-	
-	    // replace stuff in mcmod.info, nothing else
-	    from(sourceSets.main.resources.srcDirs) {
-	        include 'mcmod.info'
-	                
-	        // replace version and mcversion
-	        expand 'version':project.version, 'mcversion':project.minecraft.version
-	    }
-	        
-	    // copy everything else, thats not the mcmod.info
-	    from(sourceSets.main.resources.srcDirs) {
-	        exclude 'mcmod.info'
-	    }
-	}
-	
-	task sourcesJar(type: Jar) {
-	    description = 'Creates a JAR containing the source code.'
-	 	dependsOn reobfJar
-	    from sourceSets.main.allSource
-	    classifier = 'sources'
-	}
-	
-	task deobfJar(type: Jar) {
-	    description = 'Creates a JAR containing the non-obfuscated compiled code.'
-	    from sourceSets.main.output
-	    from sourceSets.main.allSource
-	    manifest {
-	        attributes 'Maven-Artifact': "${project.group}:${project.archivesBaseName}:${project.version}"
-	    }
-	    classifier = "deobf"
-	}
-	
-	// https://gist.github.com/matthewprenger/9b2da059b89433a01c1c
-	task signJar(type: SignJar, dependsOn: reobfJar) {
-	    onlyIf { // Skip the task if our secret data isn't available
-	        project.hasProperty('keyStore')
-	    }
-	    keyStore = project.keyStore // This needs to be a path to the keystore file
-	    alias = project.keyStoreAlias
-	    storePass = project.keyStorePass
-	    keyPass = project.keyStoreKeyPass
-	    inputFile = jar.archivePath
-	    outputFile = jar.archivePath
-	}
-
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
 }
 
 minecraft {
-	if (project.ext.has('secrets')) {
-		if (secrets.uuid != null)
-    		clientRunArgs += ["--uuid ${secrets.uuid}"]
-    	if (secrets.username != null)
-    		clientRunArgs += ["--username ${secrets.username}"]
-    	if (secrets.password != null)
-    		clientRunArgs += ["--password ${secrets.password}"]
-    	if (secrets.jvmArgs != null) {
-    		clientJvmArgs += secrets.jvmArgs
-    		serverJvmArgs += secrets.jvmArgs
-    	}
+    mcVersion.set(propertyString('minecraft_version'))
+    mcpMappingChannel.set(propertyString('mapping_channel'))
+    mcpMappingVersion.set(propertyString('mapping_version'))
+    useDependencyAccessTransformers.set(true)
+    username.set(propertyString('minecraft_username'))
+
+    extraRunJvmArguments.add('-ea:' + propertyString('mod_group'))
+
+    // Generates org.orecruncher.Tags at build time (LibInfo reads it), in place of FG2's token replacement
+    injectedTags.set([
+            VERSION    : propertyString('mod_version'),
+            UPDATE_URL : propertyString('update_url')
+    ])
+}
+
+tasks.named('injectTags', InjectTagsTask).configure {
+    outputClassName.set("${propertyString('mod_group')}.Tags")
+}
+
+processResources {
+    def props = [
+            version  : propertyString('mod_version'),
+            mcversion: propertyString('minecraft_version')
+    ]
+    inputs.properties(props)
+    filesMatching('mcmod.info') { it.expand(props) }
+}
+
+jar {
+    from('LICENSE.md')
+    manifest {
+        attributes('Maven-Artifact': "${project.group}:${propertyString('archives_name')}:${project.version}")
     }
 }
 
-//Adds the artifact types added by this script to the actual artifacts list.
-artifacts {
-    archives sourcesJar
-    archives deobfJar
+idea {
+    module {
+        inheritOutputDirs = true
+    }
+    project {
+        settings {
+            runConfigurations {
+                "1. Run Client"(org.jetbrains.gradle.ext.Gradle) {
+                    taskNames = ['runClient']
+                }
+                "2. Run Server"(org.jetbrains.gradle.ext.Gradle) {
+                    taskNames = ['runServer']
+                }
+                "3. Run Obfuscated Client"(org.jetbrains.gradle.ext.Gradle) {
+                    taskNames = ['runObfClient']
+                }
+            }
+            taskTriggers {
+                afterSync 'injectTags'
+            }
+        }
+    }
 }
-
-build.dependsOn signJar

@@ -1,3 +1,15 @@
+### OreLib-1.12.2-3.6.0.2
+**Requirements**
+* Forge 2779+
+
+**Fixes**
+* "Unable to parse configuration" errors on first launch: text and list options were left without their language key,
+  restart flags and hidden setting until the next launch
+
+**Changes**
+* Built with RetroFuturaGradle (was ForgeGradle 2.3)
+* Jars are no longer signed, and the "Invalid fingerprint detected!" check is gone
+
 ### OreLib-1.12.2-3.6.0.1
 **Requirements**
 * Forge 2779+
