@@ -186,6 +186,16 @@ public final class Tokenizer implements Iterator<String> {
 	 *
 	 * @return The actual character position.
 	 */
+	/**
+	 * Whether the next thing past any spaces is an opening parenthesis: the name just read is a function's
+	 */
+	boolean nextIsOpenParenthesis() {
+		int i = this.pos;
+		while (i < this.input.length() && Character.isWhitespace(this.input.charAt(i)))
+			i++;
+		return i < this.input.length() && this.input.charAt(i) == '(';
+	}
+
 	public int getPos() {
 		return this.pos;
 	}

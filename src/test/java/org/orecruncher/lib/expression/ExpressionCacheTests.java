@@ -160,4 +160,44 @@ public class ExpressionCacheTests {
 	public void emptyScriptIsTrue() {
 		assertTrue(this.cache.check(""));
 	}
+
+	private String errorOf(final String script) {
+		final Script compiled = this.cache.compile(script);
+		assertFalse(compiled.isCompiled(), script);
+		return compiled.getError();
+	}
+
+	@Test
+	public void anUnknownNameSaysWhatItIsAndSuggestsTheNearest() {
+		final String variable = errorOf("dim.idd == 1");
+		assertTrue(variable.startsWith("Unknown variable 'dim.idd'"), variable);
+		assertTrue(variable.contains("did you mean 'dim.id'"), variable);
+		final String function = errorOf("MAXX(1, 2) > 0");
+		assertTrue(function.startsWith("Unknown function 'MAXX'"), function);
+		assertTrue(function.contains("did you mean 'MAX'"), function);
+		// In a function's arguments it was read as a number ("For input string: ...")
+		assertTrue(errorOf("MAX(nothing.like.it, 1)").startsWith("Unknown variable 'nothing.like.it'"));
+		// Nothing close: no suggestion
+		assertFalse(errorOf("nothing.like.it").contains("did you mean"));
+		// A name starting with an underscore was dropped without a word
+		assertTrue(errorOf("_missing || TRUE").startsWith("Unknown variable '_missing'"));
+	}
+
+	@Test
+	public void matchCompilesALiteralRegularExpressionOnce() {
+		this.dimName = "twilight_forest";
+		assertTrue(this.cache.check("MATCH('twilight.*', dim.name)"));
+		assertFalse(this.cache.check("MATCH('nether', dim.name)"));
+		// A bad literal one fails as the script compiles, not each time it runs
+		final String bad = errorOf("MATCH('twilight[', dim.name)");
+		assertTrue(bad.startsWith("Invalid regular expression 'twilight['"), bad);
+		// One from a variable can only be found wanting when it runs
+		this.dimName = "[";
+		this.cache.reset();
+		final Script fromVariable = this.cache.compile("MATCH(dim.name, 'x')");
+		assertTrue(fromVariable.isCompiled());
+		assertFalse(fromVariable.check());
+		assertTrue(fromVariable.getError().startsWith("Invalid regular expression '['"));
+		assertTrue(Patterns.size() <= Patterns.LIMIT);
+	}
 }

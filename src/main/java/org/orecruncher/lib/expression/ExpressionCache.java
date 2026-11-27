@@ -28,6 +28,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 
 import javax.annotation.Nonnull;
 
@@ -63,6 +65,12 @@ public final class ExpressionCache {
 	 * @param dvl DynamicVariantList to add to the cache
 	 */
 	public void add(@Nonnull final DynamicVariantList dvl) {
+		// Names are looked up ignoring case: a second of the same name would silently stand in for the first
+		final Set<String> names = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+		this.variants.forEach(v -> names.add(v.getName()));
+		for (final IDynamicVariant v : dvl.getList())
+			if (!names.add(v.getName()))
+				this.logger.warn("Script variable [%s] is defined more than once; one of them will be used", v.getName());
 		this.variants.addAll(dvl.getList());
 		Collections.sort(this.variants, (o1, o2) -> {
 			return o1.getName().compareTo(o2.getName());

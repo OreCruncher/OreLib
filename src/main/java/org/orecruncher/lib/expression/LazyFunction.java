@@ -63,4 +63,22 @@ public abstract class LazyFunction {
 	}
 
 	public abstract LazyVariant lazyEval(final LazyVariant... lazyParams);
+
+	/**
+	 * Checks a call's parameters when the script compiles, so what can be known to be wrong fails then rather than
+	 * each time it runs (MATCH's literal regular expression). By default, nothing.
+	 *
+	 * @param lazyParams the call's parameters, as compiled
+	 * @throws ExpressionException if they can't work
+	 */
+	public void validate(final LazyVariant... lazyParams) {
+	}
+
+	/**
+	 * Whether a parameter is a literal, its value known when the script compiles (not a variable or a call)
+	 */
+	protected static boolean isLiteral(final LazyVariant param) {
+		return param instanceof Variant && !(param instanceof IDynamicVariant)
+				&& ((Variant) param).getName().equals(Variant.ANONYMOUS);
+	}
 }

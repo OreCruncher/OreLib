@@ -28,6 +28,13 @@ config fix.
   the world loads). Either is listed on the naughty list and logged once.
 - A number compared with text that isn't a number is compared as text (`dim.id == 'nether'` is false), rather than
   throwing.
+- An unknown name is reported as an unknown variable or function, with the nearest known name if one is close
+  (`Unknown variable 'diurnal.isDayy' ... (did you mean 'diurnal.isDay'?)`); it was "unknown operator", a number
+  format error inside a function's arguments, or (starting with `_`) dropped without a word.
+- `LazyFunction.validate(params)` checks a call as the script compiles (no-op by default); `MATCH` uses it to compile
+  a literal regular expression then, so a bad one fails the script at once. `MATCH`'s patterns are compiled once
+  (`Patterns`, bounded at 256), not on every evaluation.
+- `ExpressionCache.add` warns of a variable defined twice (names are matched ignoring case).
 - A unary operator (`!`) may follow `(` or `,`: `(!a || b)`, `MAX(1, !b)`. The shunting yard refused any operator
   there, so Dynamic Surroundings' `!((!a && b) || c)` failed to compile; binary ones still need a left operand.
 - Trying a build in Dynamic Surroundings before it is on CurseForge: in that repository,
