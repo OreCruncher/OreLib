@@ -87,7 +87,15 @@ public class NumberValue extends Variant {
 
 	@Override
 	public int compareTo(@Nonnull final IVariant variant) {
-		return Float.compare(this.value, variant.asNumber());
+		final float other;
+		try {
+			other = variant.asNumber();
+		} catch (final NumberFormatException e) {
+			// Text that isn't a number (dim.id == 'nether'): compared as text, so never equal, rather than the script
+			// failing
+			return asString().compareTo(variant.asString());
+		}
+		return Float.compare(this.value, other);
 	}
 
 	@Override

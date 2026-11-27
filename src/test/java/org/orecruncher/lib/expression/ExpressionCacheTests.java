@@ -27,6 +27,7 @@ package org.orecruncher.lib.expression;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.apache.logging.log4j.LogManager;
@@ -39,6 +40,7 @@ public class ExpressionCacheTests {
 	private float dimId;
 	private String dimName;
 	private boolean raining;
+	private boolean failing;
 	private ExpressionCache cache;
 
 	@BeforeEach
@@ -47,6 +49,12 @@ public class ExpressionCacheTests {
 		list.add(new Dynamic.DynamicNumber("dim.id", () -> this.dimId));
 		list.add(new Dynamic.DynamicString("dim.name", () -> this.dimName));
 		list.add(new Dynamic.DynamicBoolean("weather.isRaining", () -> this.raining));
+		// Throws while failing is set, as a variable might while the world loads
+		list.add(new Dynamic.DynamicBoolean("flaky.value", () -> {
+			if (this.failing)
+				throw new IllegalStateException("not ready");
+			return true;
+		}));
 		this.cache = new ExpressionCache(ModLog.setLogger("test", LogManager.getLogger("test")));
 		this.cache.add(list);
 	}
@@ -72,13 +80,56 @@ public class ExpressionCacheTests {
 	}
 
 	@Test
-	public void evaluationErrorsAreCaughtAndRemembered() {
+	public void aNumberComparedWithTextIsComparedAsText() {
 		this.dimId = 0;
-		// Compiles, but comparing a number with text throws when evaluated
+		// Comparing a number with text threw, and the script was false from then on
 		assertFalse(this.cache.check("dim.id == 'nether'"));
-		assertFalse(this.cache.check("dim.id == 'nether'"));
+		assertTrue(this.cache.check("dim.id != 'nether'"));
+		assertTrue(this.cache.check("ONEOF(dim.id, 'nether', 0)"));
+		// Text that is a number still compares as a number
+		assertTrue(this.cache.check("dim.id == '0'"));
+		assertTrue(this.cache.getNaughtyList().isEmpty(), "a script failed: " + this.cache.getNaughtyList());
+	}
+
+	@Test
+	public void anEvaluationErrorIsLoggedOnceAndTheScriptTriedAgain() {
+		this.failing = true;
+		final String script = "flaky.value && weather.isRaining == FALSE";
+		assertFalse(this.cache.check(script));
+		this.cache.reset();
+		assertFalse(this.cache.check(script));
 		assertEquals(1, this.cache.getNaughtyList().size(), "the error was recorded more than once");
-		assertEquals(0F, this.cache.eval("dim.id == 'nether'").asNumber());
+		assertEquals(0F, this.cache.eval(script).asNumber());
+		assertNotNull(this.cache.compile(script).getError());
+		// What it reads is there again: the script works, as it would not have when the error was kept
+		this.failing = false;
+		this.cache.reset();
+		assertTrue(this.cache.check(script));
+	}
+
+	@Test
+	public void aCompileErrorIsKept() {
+		final Script script = this.cache.compile("dim.id ==");
+		assertFalse(script.isCompiled());
+		assertFalse(script.check());
+		assertFalse(this.cache.check("dim.id =="));
+		assertEquals(1, this.cache.getNaughtyList().size(), "the error was recorded more than once");
+		assertNotNull(script.getError());
+	}
+
+	@Test
+	public void aCompiledScriptCanBeKeptAndFollowsTheVariables() {
+		final String text = "dim.id == 1";
+		final Script script = this.cache.compile(text);
+		assertTrue(script.isCompiled());
+		// The same script for the same text, whichever String it comes in
+		assertSame(script, this.cache.compile(new String(text.toCharArray())));
+		this.dimId = 1;
+		assertTrue(script.check());
+		this.dimId = 2;
+		this.cache.reset();
+		assertFalse(script.check());
+		assertTrue(this.cache.compile("").check());
 	}
 
 	@Test

@@ -20,8 +20,14 @@ config fix.
 - Dynamic Surroundings' condition scripts run through `ExpressionCache`. A variant that reads a live value
   (`Dynamic.*`) refreshes in every accessor, `compareTo` included: comparisons read the value directly, and a stale
   one made `dim.id == -1` never match.
-- A script that fails to compile or evaluate is cached as an error value (false, 0, its message as text) and listed
-  on the naughty list, logged once.
+- `ExpressionCache.compile(text)` gives a `Script` to keep and evaluate (`check()`, `eval()`), skipping the lookup:
+  about 15 ns for a typical condition, against 25 ns for `check(text)` (by the text in a hash map; interning every
+  script to look it up by identity was 220 ns). `check`/`eval` by text stay, so an older Dynamic Surroundings runs.
+- A script that fails to compile is an error value for good (false, 0, its message as text); one that throws while
+  evaluating gives the error value for that evaluation only and is tried again next time (a variable may throw while
+  the world loads). Either is listed on the naughty list and logged once.
+- A number compared with text that isn't a number is compared as text (`dim.id == 'nether'` is false), rather than
+  throwing.
 - A unary operator (`!`) may follow `(` or `,`: `(!a || b)`, `MAX(1, !b)`. The shunting yard refused any operator
   there, so Dynamic Surroundings' `!((!a && b) || c)` failed to compile; binary ones still need a left operand.
 - Trying a build in Dynamic Surroundings before it is on CurseForge: in that repository,

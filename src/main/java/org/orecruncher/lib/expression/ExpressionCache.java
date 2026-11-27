@@ -34,13 +34,21 @@ import javax.annotation.Nonnull;
 import org.apache.commons.lang3.StringUtils;
 import org.orecruncher.lib.logging.ModLog;
 
-import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 
+/**
+ * Compiles and evaluates scripts against a set of dynamic variables, caching each script's compiled form by its text.
+ * A caller that evaluates the same script often can keep the {@link Script} {@link #compile(String)} gives it and skip
+ * the lookup. Client thread only.
+ */
 public final class ExpressionCache {
 
 	protected final ModLog logger;
 	protected final List<IDynamicVariant> variants = new ArrayList<>();
-	protected final Map<String, LazyVariant> cache = new Reference2ObjectOpenHashMap<>();
+	// By the script's text: a String caches its hash, so a lookup is a hash probe and, for the same String object
+	// handed in again, no comparison of characters (interning each script to look it up by identity cost ten times
+	// as much as evaluating it)
+	protected final Map<String, Script> cache = new Object2ObjectOpenHashMap<>();
 	protected final List<String> naughtyList = new ArrayList<>();
 
 	public ExpressionCache(@Nonnull final ModLog logger) {
@@ -66,7 +74,7 @@ public final class ExpressionCache {
 	 * but failed due to some error. Used for diagnostics because ideally there
 	 * should be no failures.
 	 *
-	 * @return List of expressions that failed compilation
+	 * @return List of expressions that failed to compile or evaluate
 	 */
 	@Nonnull
 	public List<String> getNaughtyList() {
@@ -92,55 +100,54 @@ public final class ExpressionCache {
 	}
 
 	/**
-	 * This forces a compile and validation of the expression that is passed in.
-	 * This will make use of any supplied built-in references. Custom instance
-	 * variables, functions, or operators will cause this to fail since they cannot
-	 * be set unless there is an Expression instance. Symbols in the built-in tables
-	 * will work, however.
+	 * Compiles a script against the cache's variables, or gives the one compiled before from the same text. A script
+	 * that fails to compile gives a {@link Script} that evaluates as an error value, logged and listed on the naughty
+	 * list once. An empty script is true.
 	 *
-	 * Expressions are cached. If multiple requests come in for the same expression
-	 * the cached version is reused.
-	 *
-	 * @param expression The expression to compile
-	 * @return The compiled expression. If there was a failure the resulting
-	 *         expression will have the error message.
+	 * @param expression the script
+	 * @return the compiled script, to keep and evaluate
 	 */
 	@Nonnull
-	private LazyVariant compile(@Nonnull final String expression) {
-		LazyVariant exp = null;
-
-		try {
-			exp = this.cache.get(expression);
-			if (exp == null) {
-				final Expression x = new Expression(expression);
-				this.variants.forEach(v -> x.addVariable((Variant) v));
-				exp = x.getProgram();
-				this.cache.put(expression, exp);
-			}
-		} catch (final Throwable t) {
-			exp = fail(expression, "compile", t);
+	public Script compile(@Nonnull final String expression) {
+		Script script = this.cache.get(expression);
+		if (script == null) {
+			script = build(expression);
+			this.cache.put(expression, script);
 		}
-		return exp;
+		return script;
+	}
+
+	@Nonnull
+	private Script build(@Nonnull final String expression) {
+		if (StringUtils.isEmpty(expression))
+			return new Script(this, expression, Expression.TRUE, null);
+		try {
+			final Expression x = new Expression(expression);
+			this.variants.forEach(v -> x.addVariable((Variant) v));
+			return new Script(this, expression, x.getProgram(), null);
+		} catch (final Throwable t) {
+			final ErrorValue error = new ErrorValue(t);
+			this.naughtyList.add(expression);
+			this.logger.warn("Unable to compile [%s]: %s", expression, error.asString());
+			return new Script(this, expression, null, error);
+		}
 	}
 
 	/**
-	 * Records a script that can't be compiled or evaluated: logged once, listed on the naughty list, and cached as an
-	 * error value from then on.
+	 * A script that compiled threw while evaluating: the first time, it is logged and listed
 	 */
-	@Nonnull
-	private ErrorValue fail(@Nonnull final String expression, @Nonnull final String stage, @Nonnull final Throwable t) {
-		final ErrorValue error = new ErrorValue(t);
-		this.naughtyList.add(expression);
-		this.cache.put(expression, error);
-		this.logger.warn("Unable to %s [%s]: %s", stage, expression, error.asString());
-		return error;
+	void evaluationFailed(@Nonnull final Script script, final boolean first) {
+		if (first) {
+			this.naughtyList.add(script.getExpression());
+			this.logger.warn("Unable to evaluate [%s]: %s", script.getExpression(), script.getError());
+		}
 	}
 
 	/**
 	 * The result of a script that failed: carries the error text for diagnostics, and reads as false and 0 wherever
 	 * it is used.
 	 */
-	private static final class ErrorValue extends StringValue {
+	static final class ErrorValue extends StringValue {
 
 		ErrorValue(@Nonnull final Throwable t) {
 			// Some exceptions (an NPE, say) carry no message
@@ -159,34 +166,26 @@ public final class ExpressionCache {
 	}
 
 	/**
-	 * Evaluates the expression and returns the result. The resulting parse tree is
-	 * cached for performance when a requery is made.
+	 * Evaluates a script. Its compiled form is cached by its text; a caller evaluating one often can keep the
+	 * {@link Script} from {@link #compile(String)} instead.
 	 *
-	 * @return Variant containing the results of the evaluation
+	 * @return the result, or an error value (false, 0, the message as text) if the script failed
 	 */
 	@Nonnull
 	public IVariant eval(@Nonnull final String script) {
-		final String expression = script.intern();
-		try {
-			return compile(expression).eval();
-		} catch (final Throwable t) {
-			// Compiles but can't be evaluated, such as comparing a number to text: dim.id == 'nether'
-			return fail(expression, "evaluate", t);
-		}
+		return compile(script).eval();
 	}
 
 	/**
-	 * Evaluates the expression and returns the result as a boolean.
+	 * Evaluates a script as a condition.
 	 *
 	 * @param expression The expression to evaluate
-	 * @return true of the expression evaluates true, false otherwise
+	 * @return true if the expression evaluates true or is empty, false otherwise (and if it failed)
 	 */
 	public boolean check(@Nonnull final String expression) {
 		// If the string is empty return true.
 		if (StringUtils.isEmpty(expression))
 			return true;
-
-		return eval(expression).asBoolean();
+		return compile(expression).check();
 	}
-
 }
