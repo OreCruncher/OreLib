@@ -22,6 +22,8 @@ config fix.
   one made `dim.id == -1` never match.
 - A script that fails to compile or evaluate is cached as an error value (false, 0, its message as text) and listed
   on the naughty list, logged once.
+- A unary operator (`!`) may follow `(` or `,`: `(!a || b)`, `MAX(1, !b)`. The shunting yard refused any operator
+  there, so Dynamic Surroundings' `!((!a && b) || c)` failed to compile; binary ones still need a left operand.
 - Trying a build in Dynamic Surroundings before it is on CurseForge: in that repository,
   `./gradlew runClient -Porelib_jar=C:/repos/OreLib/build/libs/orelib-forge-1.12.2-<version>.jar`
   (`runObfClient` doesn't copy a local jar into its mods folder).

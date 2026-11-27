@@ -170,11 +170,13 @@ public final class Compiler {
 					throw new ExpressionException("Parse error for function '" + lastFunction + "'");
 				}
 			} else if (this.operators.containsKey(token)) {
-				if (",".equals(previousToken) || "(".equals(previousToken)) {
+				final Operator o1 = this.operators.get(token);
+				// A binary operator needs something on its left; a unary one (!) takes its operand on the right, so it
+				// may open a group or a parameter: (!a || b), MAX(1, !b)
+				if (!o1.isUnary() && (",".equals(previousToken) || "(".equals(previousToken))) {
 					throw new ExpressionException("Missing parameter(s) for operator " + token
 							+ " at character position " + (tokenizer.getPos() - token.length()));
 				}
-				final Operator o1 = this.operators.get(token);
 				String token2 = stack.isEmpty() ? null : stack.peek();
 				while (token2 != null && this.operators.containsKey(token2)
 						&& ((o1.isLeftAssoc() && o1.getPrecedence() <= this.operators.get(token2).getPrecedence())

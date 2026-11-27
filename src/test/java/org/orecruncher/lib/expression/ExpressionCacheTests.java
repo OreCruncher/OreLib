@@ -92,6 +92,20 @@ public class ExpressionCacheTests {
 	}
 
 	@Test
+	public void notMayOpenAGroupOrAParameter() {
+		this.raining = false;
+		this.dimId = 0;
+		assertTrue(this.cache.check("(!weather.isRaining)"));
+		assertTrue(this.cache.check("!((!weather.isRaining && dim.id == 1) || dim.id == 2)"));
+		assertFalse(this.cache.check("((!weather.isRaining) && dim.id == 1)"));
+		assertEquals(1F, this.cache.eval("MAX(0, !weather.isRaining)").asNumber());
+		assertTrue(this.cache.getNaughtyList().isEmpty(), "a script failed: " + this.cache.getNaughtyList());
+		// A binary operator there still needs something on its left
+		assertFalse(this.cache.check("(&& weather.isRaining)"));
+		assertEquals(1, this.cache.getNaughtyList().size());
+	}
+
+	@Test
 	public void emptyScriptIsTrue() {
 		assertTrue(this.cache.check(""));
 	}
