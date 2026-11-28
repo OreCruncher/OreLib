@@ -29,11 +29,12 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
 import org.apache.commons.lang3.StringUtils;
-import org.orecruncher.lib.ReflectedField.ObjectField;
+import org.orecruncher.LibBase;
 import org.orecruncher.lib.math.MathStuff;
 
 import net.minecraftforge.common.config.ConfigCategory;
@@ -227,16 +228,7 @@ public final class ConfigProcessor {
 					config.setCategoryRequiresWorldRestart(s, false);
 				}
 
-				try {
-					@SuppressWarnings("unchecked")
-					final ObjectField<Object, String> path = new ObjectField<>((Class<Object>) c, "PATH",
-							(String) null);
-					if (path.isAvailable()) {
-						path.set(null, s);
-					}
-				} catch (@Nonnull final Exception ex) {
-					;
-				}
+				setCategoryPath(c, s);
 
 				final Comment com = c.getAnnotation(Comment.class);
 				if (com != null)
@@ -244,6 +236,29 @@ public final class ConfigProcessor {
 
 				process(config, s, c, parameters);
 			}
+		}
+	}
+
+	/**
+	 * Gives a category class's static String PATH field, if it has one, the category's path. It is optional, so a
+	 * class without one is passed over quietly: ReflectedField warned about each (a line in the log for every category
+	 * of every mod using this).
+	 */
+	static void setCategoryPath(@Nonnull final Class<?> clazz, @Nonnull final String path) {
+		final Field field;
+		try {
+			field = clazz.getDeclaredField("PATH");
+		} catch (final NoSuchFieldException e) {
+			return;
+		}
+		if (field.getType() != String.class || !Modifier.isStatic(field.getModifiers())
+				|| Modifier.isFinal(field.getModifiers()))
+			return;
+		try {
+			field.setAccessible(true);
+			field.set(null, path);
+		} catch (final Exception e) {
+			LibBase.log().warn("Unable to set [%s::PATH]: %s", clazz.getName(), e.getMessage());
 		}
 	}
 }
