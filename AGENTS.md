@@ -40,3 +40,9 @@ config fix.
 - Trying a build in Dynamic Surroundings before it is on CurseForge: in that repository,
   `./gradlew runClient -Porelib_jar=C:/repos/OreLib/build/libs/orelib-forge-1.12.2-<version>.jar`
   (`runObfClient` doesn't copy a local jar into its mods folder).
+
+## Client chunk cache (`lib/chunk`)
+- `ClientChunkCache` keeps a vanilla `ChunkCache` around the player (`PassThroughChunkCache`), built again when the
+  player leaves its area, the world changes, or a chunk inside it loads or unloads (`ChunkEvent`): respawning nearby
+  reloads the chunks around the player as new ones, and the old ones kept DS's footsteps on blocks long gone
+  (DynamicSurroundings #780). A position that is not a number or past 1e9 is skipped: its area overflowed (#614).

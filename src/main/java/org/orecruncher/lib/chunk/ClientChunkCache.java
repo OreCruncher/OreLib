@@ -30,7 +30,9 @@ import org.orecruncher.LibBase;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.World;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.world.ChunkEvent;
 import net.minecraftforge.fml.common.eventhandler.EventPriority;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
@@ -52,6 +54,8 @@ public final class ClientChunkCache {
 
 	private static IBlockAccessEx INSTANCE;
 	private static int range = 34;
+	// Past it, an area around the player overflows (the world border is at 30 million)
+	private static final double MAX_COORDINATE = 1.0E9D;
 
 	public static IBlockAccessEx instance() {
 		if (INSTANCE == null) {
@@ -74,7 +78,10 @@ public final class ClientChunkCache {
 			return;
 		if (event.side == Side.CLIENT && event.phase == Phase.START) {
 			final EntityPlayer player = Minecraft.getMinecraft().player;
-			if (player != null) {
+			if (player != null && !isUsable(player)) {
+				// Somewhere no area around it can be made: not a number, or past the world's edge many times over
+				return;
+			} else if (player != null) {
 				final BlockPos pos = new BlockPos(player.getPosition());
 				final BlockPos min = pos.add(-range, -range, -range);
 				final BlockPos max = pos.add(range, range, range);
@@ -85,5 +92,29 @@ public final class ClientChunkCache {
 				((IChunkCache) ClientChunkCache.INSTANCE).clear();
 			}
 		}
+	}
+
+	private static boolean isUsable(@Nonnull final EntityPlayer player) {
+		return isUsable(player.posX) && isUsable(player.posY) && isUsable(player.posZ);
+	}
+
+	private static boolean isUsable(final double coordinate) {
+		return !Double.isNaN(coordinate) && Math.abs(coordinate) < MAX_COORDINATE;
+	}
+
+	@SubscribeEvent
+	public static void chunkLoad(@Nonnull final ChunkEvent.Load event) {
+		chunkChanged(event);
+	}
+
+	@SubscribeEvent
+	public static void chunkUnload(@Nonnull final ChunkEvent.Unload event) {
+		chunkChanged(event);
+	}
+
+	private static void chunkChanged(@Nonnull final ChunkEvent event) {
+		final World world = event.getWorld();
+		if (world != null && world.isRemote && INSTANCE instanceof PassThroughChunkCache)
+			((PassThroughChunkCache) INSTANCE).chunkChanged(world, event.getChunk().x, event.getChunk().z);
 	}
 }
