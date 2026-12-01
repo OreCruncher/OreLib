@@ -1,0 +1,45 @@
+# This workflow uses actions that are not certified by GitHub.
+# They are provided by a third-party and are governed by
+# separate terms of service, privacy policy, and support
+# documentation.
+# This workflow will build a Java project with Gradle and cache/restore any dependencies to improve the workflow execution time
+# For more information see: https://help.github.com/actions/language-and-framework-guides/building-and-testing-java-with-gradle
+
+name: Java CI with Gradle
+
+on: [push, pull_request, workflow_dispatch]
+
+# Node20 being deprecated. 24 will eventually become the default, but until then
+# shut up action.
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  build:
+
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v7
+    # Gradle runs on JDK 25 (RetroFuturaGradle needs it); the mod builds on a Java 8 toolchain, which Gradle
+    # downloads (the foojay resolver in settings.gradle)
+    - name: Set up JDK 25
+      uses: actions/setup-java@v6
+      with:
+        distribution: 'temurin'
+        java-version: '25'
+    - name: Change wrapper permissions
+      run: chmod +x ./gradlew
+    - name: Setup Gradle
+      uses: gradle/actions/wrapper-validation@v6
+    - uses: gradle/actions/setup-gradle@v6
+    # build runs the unit tests (check -> test)
+    - name: Build and Test
+      run: ./gradlew build
+    - name: Upload Artifacts
+      uses: actions/upload-artifact@v7
+      with:
+        name: OreLib
+        path: |
+          build/libs/
+          !build/libs/*-dev.jar

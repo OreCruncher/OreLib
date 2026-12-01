@@ -37,7 +37,8 @@ public class TimeUtils {
 	}
 
 	public static long getGMTDaySeedBase() {
-		final long days = Instant.now().toEpochMilli() / (1000L * 60L * 24L);
+		// Milliseconds in a day (this was missing the minutes, so the "day" changed every 24 minutes)
+		final long days = Instant.now().toEpochMilli() / (1000L * 60L * 60L * 24L);
 		return days * 311;
 	}
 }

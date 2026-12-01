@@ -28,10 +28,15 @@ import javax.annotation.Nonnull;
 
 public abstract class Variant implements IVariant, Comparable<IVariant> {
 
+	/**
+	 * The name of a variant that has none: a literal in a script, or a value worked out from others
+	 */
+	public static final String ANONYMOUS = "<ANON>";
+
 	protected final String name;
 
 	public Variant() {
-		this("<ANON>");
+		this(ANONYMOUS);
 	}
 
 	public Variant(@Nonnull final String name) {

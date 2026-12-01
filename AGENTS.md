@@ -1,0 +1,52 @@
+# OreLib — working notes
+
+OreCruncher's support library for his 1.12.2 Forge mods (Dynamic Surroundings requires it). MIT (`LICENSE.md`).
+Branch `OreCruncher/1.12.2-3.6.0.2`: the build moved from ForgeGradle 2.3 to RetroFuturaGradle, and the first-launch
+config fix.
+
+## Build
+- RetroFuturaGradle 2.0.3 on Gradle 9.7 (from CleanroomMC's TemplateDevEnv, MIT; its notice is at the top of
+  `build.gradle` and `settings.gradle`). RFG is compiled for Java 25, so **Gradle runs on JDK 25**; the mod compiles
+  and runs on a Java 8 toolchain, which Gradle finds or downloads (foojay).
+  Git Bash: `JAVA_HOME="/c/Program Files/Eclipse Adoptium/jdk-25.0.4.101-hotspot" ./gradlew build`
+- Jar: `build/libs/orelib-forge-1.12.2-<version>.jar`. MCP mappings `stable` `39`.
+- `LibInfo.VERSION` and `UPDATE_URL` come from the generated `org.orecruncher.Tags` (`injectTags`, from
+  `gradle.properties`), which replaced FG2's `@VERSION@`/`@UPDATEURL@` tokens.
+- Jars aren't signed: the certificate fingerprint check was dropped in 3.6.0.2.
+- `version.json` is Forge's update file (`update_url`, and written out in `mcmod.info`: `master`'s copy, raw from
+  GitHub). A release adds its version under `1.12.2` and moves the promos; `VersionJsonTests` fails a build whose
+  version isn't listed, or that Forge's Gson can't read. 3.6.0.1 was released from the `1.12.2` branch, with only
+  this file's update on `master`, so a branch from `1.12.2` carries those two commits into its pull request.
+- Tests: `./gradlew test` (JUnit 5, `src/test`), plain unit tests with no game running; code that needs the game's
+  translations (`Localization`, so `MinecraftClock`) can't be loaded there.
+
+## Expression engine (`lib/expression`)
+- Dynamic Surroundings' condition scripts run through `ExpressionCache`. A variant that reads a live value
+  (`Dynamic.*`) refreshes in every accessor, `compareTo` included: comparisons read the value directly, and a stale
+  one made `dim.id == -1` never match.
+- `ExpressionCache.compile(text)` gives a `Script` to keep and evaluate (`check()`, `eval()`), skipping the lookup:
+  about 15 ns for a typical condition, against 25 ns for `check(text)` (by the text in a hash map; interning every
+  script to look it up by identity was 220 ns). `check`/`eval` by text stay, so an older Dynamic Surroundings runs.
+- A script that fails to compile is an error value for good (false, 0, its message as text); one that throws while
+  evaluating gives the error value for that evaluation only and is tried again next time (a variable may throw while
+  the world loads). Either is listed on the naughty list and logged once.
+- A number compared with text that isn't a number is compared as text (`dim.id == 'nether'` is false), rather than
+  throwing.
+- An unknown name is reported as an unknown variable or function, with the nearest known name if one is close
+  (`Unknown variable 'diurnal.isDayy' ... (did you mean 'diurnal.isDay'?)`); it was "unknown operator", a number
+  format error inside a function's arguments, or (starting with `_`) dropped without a word.
+- `LazyFunction.validate(params)` checks a call as the script compiles (no-op by default); `MATCH` uses it to compile
+  a literal regular expression then, so a bad one fails the script at once. `MATCH`'s patterns are compiled once
+  (`Patterns`, bounded at 256), not on every evaluation.
+- `ExpressionCache.add` warns of a variable defined twice (names are matched ignoring case).
+- A unary operator (`!`) may follow `(` or `,`: `(!a || b)`, `MAX(1, !b)`. The shunting yard refused any operator
+  there, so Dynamic Surroundings' `!((!a && b) || c)` failed to compile; binary ones still need a left operand.
+- Trying a build in Dynamic Surroundings before it is on CurseForge: in that repository,
+  `./gradlew runClient -Porelib_jar=C:/repos/OreLib/build/libs/orelib-forge-1.12.2-<version>.jar`
+  (`runObfClient` doesn't copy a local jar into its mods folder).
+
+## Client chunk cache (`lib/chunk`)
+- `ClientChunkCache` keeps a vanilla `ChunkCache` around the player (`PassThroughChunkCache`), built again when the
+  player leaves its area, the world changes, or a chunk inside it loads or unloads (`ChunkEvent`): respawning nearby
+  reloads the chunks around the player as new ones, and the old ones kept DS's footsteps on blocks long gone
+  (DynamicSurroundings #780). A position that is not a number or past 1e9 is skipped: its area overflowed (#614).

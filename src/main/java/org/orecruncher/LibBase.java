@@ -36,7 +36,6 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.Mod.EventHandler;
 import net.minecraftforge.fml.common.Mod.InstanceFactory;
 import net.minecraftforge.fml.common.SidedProxy;
-import net.minecraftforge.fml.common.event.FMLFingerprintViolationEvent;
 import net.minecraftforge.fml.common.event.FMLInitializationEvent;
 import net.minecraftforge.fml.common.event.FMLLoadCompleteEvent;
 import net.minecraftforge.fml.common.event.FMLPostInitializationEvent;
@@ -52,8 +51,7 @@ import net.minecraftforge.fml.common.gameevent.PlayerEvent.PlayerLoggedInEvent;
 	version = LibInfo.VERSION,
 	acceptedMinecraftVersions = LibInfo.MINECRAFT_VERSIONS,
 	acceptableRemoteVersions = LibInfo.REMOTE_VERSIONS,
-	updateJSON = LibInfo.UPDATE_URL,
-	certificateFingerprint = LibInfo.FINGERPRINT
+	updateJSON = LibInfo.UPDATE_URL
 )
 //@formatter:on
 public class LibBase {
@@ -91,6 +89,8 @@ public class LibBase {
 
 	@EventHandler
 	public void preInit(@Nonnull final FMLPreInitializationEvent event) {
+		// Forge has read orelib.cfg into LibOptions by now; this was only applied when changed in the config screen
+		log().setDebug(LibOptions.logging.enableLogging);
 		proxy.preInit(event);
 	}
 
@@ -109,11 +109,6 @@ public class LibBase {
 		proxy.loadCompleted(event);
 	}
 
-	@EventHandler
-	public void onFingerprintViolation(@Nonnull final FMLFingerprintViolationEvent event) {
-		log().warn("Invalid fingerprint detected!");
-	}
-	
 	@SubscribeEvent
 	public void playerLogin(final PlayerLoggedInEvent event) {
 		if (LibOptions.logging.enableVersionCheck)

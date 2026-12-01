@@ -25,6 +25,8 @@ package org.orecruncher.lib.expression;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.Stack;
 
 import javax.annotation.Nonnull;
@@ -91,6 +93,8 @@ public final class Compiler {
 				}
 				final LazyVariant[] parms = new LazyVariant[p.size()];
 				p.toArray(parms);
+				// What can be checked before running: a literal regular expression, say
+				f.validate(parms);
 				final LazyVariant fResult = () -> f.lazyEval(parms).eval();
 				stack.push(fResult);
 			} else if ("(".equals(token)) {
@@ -104,6 +108,49 @@ public final class Compiler {
 			}
 		}
 		return new Result(stack.pop(), rpn);
+	}
+
+	/**
+	 * The nearest known name to a misspelled one, as " (did you mean 'x'?)", or nothing if none is close: within a
+	 * quarter of its length in edits, and at least one
+	 */
+	@Nonnull
+	static String suggestion(@Nonnull final String name, @Nonnull final Set<String> known) {
+		final String lower = name.toLowerCase(Locale.ROOT);
+		final int limit = Math.max(1, name.length() / 4);
+		String best = null;
+		int bestDistance = Integer.MAX_VALUE;
+		for (final String candidate : known) {
+			final int d = distance(lower, candidate.toLowerCase(Locale.ROOT), limit);
+			if (d < bestDistance) {
+				bestDistance = d;
+				best = candidate;
+			}
+		}
+		return best != null && bestDistance <= limit ? " (did you mean '" + best + "'?)" : "";
+	}
+
+	/**
+	 * Edits from one name to another (Levenshtein), or more than the limit once it is plainly beyond it
+	 */
+	private static int distance(@Nonnull final String a, @Nonnull final String b, final int limit) {
+		if (Math.abs(a.length() - b.length()) > limit)
+			return limit + 1;
+		int[] previous = new int[b.length() + 1];
+		int[] current = new int[b.length() + 1];
+		for (int j = 0; j <= b.length(); j++)
+			previous[j] = j;
+		for (int i = 1; i <= a.length(); i++) {
+			current[0] = i;
+			for (int j = 1; j <= b.length(); j++) {
+				final int cost = a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1;
+				current[j] = Math.min(Math.min(current[j - 1] + 1, previous[j] + 1), previous[j - 1] + cost);
+			}
+			final int[] t = previous;
+			previous = current;
+			current = t;
+		}
+		return previous[b.length()];
 	}
 
 	/**
@@ -155,10 +202,16 @@ public final class Compiler {
 			} else if (this.functions.containsKey(token)) {
 				stack.push(token);
 				lastFunction = token;
-			} else if (Character.isLetter(token.charAt(0))) {
-				stack.push(token);
+			} else if (Character.isLetter(token.charAt(0)) || token.charAt(0) == '_') {
+				// A name that is neither a variable nor a function: a typo, most likely (an unknown name was pushed
+				// as an operator and reported as an unknown operator, or read as a number in a function's arguments)
+				final boolean call = tokenizer.nextIsOpenParenthesis();
+				throw new ExpressionException((call ? "Unknown function '" : "Unknown variable '") + token
+						+ "' at character position " + (tokenizer.getPos() - token.length())
+						+ suggestion(token, call ? this.functions.keySet() : this.variables.keySet()));
 			} else if (",".equals(token)) {
-				if (this.operators.containsKey(previousToken)) {
+				// previousToken is null for a leading ',' (the operator table can't look up null)
+				if (previousToken != null && this.operators.containsKey(previousToken)) {
 					throw new ExpressionException("Missing parameter(s) for operator " + previousToken
 							+ " at character position " + (tokenizer.getPos() - 1 - previousToken.length()));
 				}
@@ -169,11 +222,13 @@ public final class Compiler {
 					throw new ExpressionException("Parse error for function '" + lastFunction + "'");
 				}
 			} else if (this.operators.containsKey(token)) {
-				if (",".equals(previousToken) || "(".equals(previousToken)) {
+				final Operator o1 = this.operators.get(token);
+				// A binary operator needs something on its left; a unary one (!) takes its operand on the right, so it
+				// may open a group or a parameter: (!a || b), MAX(1, !b)
+				if (!o1.isUnary() && (",".equals(previousToken) || "(".equals(previousToken))) {
 					throw new ExpressionException("Missing parameter(s) for operator " + token
 							+ " at character position " + (tokenizer.getPos() - token.length()));
 				}
-				final Operator o1 = this.operators.get(token);
 				String token2 = stack.isEmpty() ? null : stack.peek();
 				while (token2 != null && this.operators.containsKey(token2)
 						&& ((o1.isLeftAssoc() && o1.getPrecedence() <= this.operators.get(token2).getPrecedence())
@@ -195,7 +250,7 @@ public final class Compiler {
 				}
 				stack.push(token);
 			} else if (")".equals(token)) {
-				if (this.operators.containsKey(previousToken)) {
+				if (previousToken != null && this.operators.containsKey(previousToken)) {
 					throw new ExpressionException("Missing parameter(s) for operator " + previousToken
 							+ " at character position " + (tokenizer.getPos() - 1 - previousToken.length()));
 				}

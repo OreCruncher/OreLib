@@ -24,15 +24,14 @@
 
 package org.orecruncher.lib.collections;
 
-import java.util.Collection;
-import java.util.Iterator;
-import java.util.List;
-import java.util.ListIterator;
+import java.util.AbstractList;
+import java.util.RandomAccess;
 
-import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
-
-public class EmptyList<T> implements List<T> {
+/**
+ * An immutable, shared empty list. Built on AbstractList, so equals, hashCode, iterators and toArray follow the
+ * java.util contracts; changing it throws UnsupportedOperationException.
+ */
+public final class EmptyList<T> extends AbstractList<T> implements RandomAccess {
 
 	private static final EmptyList<?> EMPTY = new EmptyList<Object>();
 
@@ -41,177 +40,16 @@ public class EmptyList<T> implements List<T> {
 		return (EmptyList<T>) EMPTY;
 	}
 
-	@Override
-	public int size() {
-		return 0;
-	}
-
-	@Override
-	public boolean isEmpty() {
-		return true;
-	}
-
-	@Override
-	public boolean contains(@Nonnull final Object o) {
-		return false;
-	}
-
-	@Override
-	public Iterator<T> iterator() {
-		return new Iterator<T>() {
-			@Override
-			public boolean hasNext() {
-				return false;
-			}
-
-			@Override
-			public T next() {
-				throw new IllegalStateException("Set is EMPTY");
-			}
-		};
-	}
-
-	@Override
-	public Object[] toArray() {
-		return new Object[] {};
-	}
-
-	@SuppressWarnings({ "unchecked", "hiding" })
-	@Override
-	public <T> T[] toArray(T[] a) {
-		return (T[]) new Object[] {};
-	}
-
-	@Override
-	public boolean add(@Nullable final T e) {
-		throw new IllegalStateException("Set is EMPTY");
-	}
-
-	@Override
-	public boolean remove(@Nullable final Object o) {
-		throw new IllegalStateException("Set is EMPTY");
-	}
-
-	@Override
-	public boolean containsAll(@Nonnull final Collection<?> c) {
-		return false;
-	}
-
-	@Override
-	public boolean addAll(@Nonnull final Collection<? extends T> c) {
-		throw new IllegalStateException("Set is EMPTY");
-	}
-
-	@Override
-	public boolean addAll(final int index, @Nonnull final Collection<? extends T> c) {
-		throw new IllegalStateException("Set is EMPTY");
-	}
-
-	@Override
-	public boolean removeAll(@Nonnull final Collection<?> c) {
-		throw new IllegalStateException("Set is EMPTY");
-	}
-
-	@Override
-	public boolean retainAll(@Nonnull final Collection<?> c) {
-		throw new IllegalStateException("Set is EMPTY");
-	}
-
-	@Override
-	public void clear() {
-		// Ignore since there is no data
+	private EmptyList() {
 	}
 
 	@Override
 	public T get(final int index) {
-		throw new IllegalStateException("Set is EMPTY");
+		throw new IndexOutOfBoundsException("Index: " + index + ", Size: 0");
 	}
 
 	@Override
-	public T set(final int index, @Nonnull final T element) {
-		throw new IllegalStateException("Set is EMPTY");
+	public int size() {
+		return 0;
 	}
-
-	@Override
-	public void add(final int index, @Nonnull final T element) {
-		throw new IllegalStateException("Set is EMPTY");
-	}
-
-	@Override
-	public T remove(final int index) {
-		throw new IllegalStateException("Set is EMPTY");
-	}
-
-	@Override
-	public int indexOf(@Nonnull final Object o) {
-		return -1;
-	}
-
-	@Override
-	public int lastIndexOf(@Nonnull final Object o) {
-		return -1;
-	}
-
-	@Override
-	public ListIterator<T> listIterator() {
-		return null;
-	}
-
-	@Override
-	public ListIterator<T> listIterator(int index) {
-		return new ListIterator<T>() {
-
-			@Override
-			public boolean hasNext() {
-				return false;
-			}
-
-			@Override
-			public T next() {
-				throw new IllegalStateException("Set is EMPTY");
-			}
-
-			@Override
-			public boolean hasPrevious() {
-				return false;
-			}
-
-			@Override
-			public T previous() {
-				throw new IllegalStateException("Set is EMPTY");
-			}
-
-			@Override
-			public int nextIndex() {
-				throw new IllegalStateException("Set is EMPTY");
-			}
-
-			@Override
-			public int previousIndex() {
-				throw new IllegalStateException("Set is EMPTY");
-			}
-
-			@Override
-			public void remove() {
-				throw new IllegalStateException("Set is EMPTY");
-			}
-
-			@Override
-			public void set(T e) {
-				throw new IllegalStateException("Set is EMPTY");
-			}
-
-			@Override
-			public void add(T e) {
-				throw new IllegalStateException("Set is EMPTY");
-			}
-
-		};
-	}
-
-	@Override
-	public List<T> subList(int fromIndex, int toIndex) {
-		throw new IllegalStateException("Set is EMPTY");
-	}
-
 }

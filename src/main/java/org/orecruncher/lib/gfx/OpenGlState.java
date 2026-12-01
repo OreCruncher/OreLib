@@ -35,6 +35,8 @@ public final class OpenGlState {
 	private final boolean enableBlend;
 	private final int blendSource;
 	private final int blendDest;
+	private final int blendSourceAlpha;
+	private final int blendDestAlpha;
 	private final int blendEquation;
 
 	private final boolean enableAlphaTest;
@@ -67,8 +69,10 @@ public final class OpenGlState {
 
 	private OpenGlState() {
 		this.enableBlend = isSet(GL11.GL_BLEND);
-		this.blendSource = getInteger(GL11.GL_BLEND_SRC);
-		this.blendDest = getInteger(GL11.GL_BLEND_DST);
+		this.blendSource = getInteger(GL14.GL_BLEND_SRC_RGB);
+		this.blendDest = getInteger(GL14.GL_BLEND_DST_RGB);
+		this.blendSourceAlpha = getInteger(GL14.GL_BLEND_SRC_ALPHA);
+		this.blendDestAlpha = getInteger(GL14.GL_BLEND_DST_ALPHA);
 		this.blendEquation = getInteger(GL14.GL_BLEND_EQUATION);
 
 		this.enableAlphaTest = isSet(GL11.GL_ALPHA_TEST);
@@ -111,7 +115,9 @@ public final class OpenGlState {
 			GlStateManager.enableBlend();
 		else
 			GlStateManager.disableBlend();
-		GlStateManager.blendFunc(state.blendSource, state.blendDest);
+		// Restores all four factors: blendFunc set the alpha ones too, behind GlStateManager's cache
+		GlStateManager.tryBlendFuncSeparate(state.blendSource, state.blendDest, state.blendSourceAlpha,
+				state.blendDestAlpha);
 		GlStateManager.glBlendEquation(state.blendEquation);
 
 		if (state.enableAlphaTest)

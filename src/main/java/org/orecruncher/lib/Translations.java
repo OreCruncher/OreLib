@@ -42,6 +42,7 @@ import com.google.common.base.Predicate;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.ResourceLocation;
+import net.minecraftforge.fml.common.FMLCommonHandler;
 
 public class Translations {
 
@@ -61,13 +62,16 @@ public class Translations {
 		final List<String> result = new ArrayList<>();
 		if (lang != null && lang.length > 0) {
 			for (final String s : lang)
-				if (result.contains(s))
+				if (!result.contains(s))
 					result.add(s);
 		} else {
-			final String mcLang = Minecraft.getMinecraft().gameSettings.language;
 			result.add(DEFAULT_LANGUAGE);
-			if (!result.contains(mcLang))
-				result.add(mcLang);
+			// The game's language exists on the client only; a dedicated server has no Minecraft class
+			if (FMLCommonHandler.instance().getSide().isClient()) {
+				final String mcLang = Minecraft.getMinecraft().gameSettings.language;
+				if (!result.contains(mcLang))
+					result.add(mcLang);
+			}
 		}
 		return result;
 	}

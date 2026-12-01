@@ -34,7 +34,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 import javax.annotation.Nonnull;
 
@@ -177,10 +176,17 @@ public final class Expression {
 		});
 		addBuiltInFunction(new Function("MATCH", 2) {
 			@Override
+			public void validate(final LazyVariant... params) {
+				// A literal regular expression is compiled now: a bad one fails the script as it compiles
+				if (params.length > 0 && isLiteral(params[0]))
+					Patterns.of(params[0].eval().asString());
+			}
+
+			@Override
 			public IVariant eval(final IVariant... parameters) {
 				final String regex = parameters[0].asString();
 				final String input = parameters[1].asString();
-				return Pattern.matches(regex, input) ? TRUE : FALSE;
+				return Patterns.of(regex).matcher(input).matches() ? TRUE : FALSE;
 			}
 		});
 		addBuiltInFunction(new Function("NOT", 1) {

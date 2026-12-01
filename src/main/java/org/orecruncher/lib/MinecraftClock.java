@@ -108,8 +108,9 @@ public class MinecraftClock {
 	}
 
 	public String getFormattedTime() {
-		return String.format(TIME_FORMAT, this.day, this.hour > 12 ? this.hour - 12 : this.hour, this.minute,
-				this.isAM ? AM : PM);
+		// 12-hour clock: hour 0 (midnight) and 12 (noon) both show as 12
+		final int hour12 = this.hour % 12 == 0 ? 12 : this.hour % 12;
+		return String.format(TIME_FORMAT, this.day, hour12, this.minute, this.isAM ? AM : PM);
 	}
 
 	@Override

@@ -105,14 +105,12 @@ public class ShaderProgram {
 		this.use(null);
 	}
 
+	// Declares ShaderException as it used to throw one, so callers that catch it still compile
+	@SuppressWarnings("RedundantThrows")
 	public final void unUse() throws ShaderException {
-		try {
-			final String log = getLogInfo(this.programId);
-			if (!StringUtils.isEmpty(log))
-				throw new ShaderException(this.name, log);
-		} finally {
-			ARBShaderObjects.glUseProgramObjectARB(0);
-		}
+		// The program's info log isn't an error report: it keeps the link messages, and some drivers write there on
+		// success too. initialize checks the link and validate status.
+		ARBShaderObjects.glUseProgramObjectARB(0);
 	}
 
 	public final void delete() {

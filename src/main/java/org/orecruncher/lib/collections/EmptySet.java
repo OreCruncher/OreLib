@@ -24,100 +24,33 @@
 
 package org.orecruncher.lib.collections;
 
-import java.util.Collection;
+import java.util.AbstractSet;
+import java.util.Collections;
 import java.util.Iterator;
-import java.util.Set;
-
-import javax.annotation.Nonnull;
 
 /**
- * Simple class to represent an empty set.  Goal is to minimize
- * processing if there are no elements.
- * @param <T>
+ * An immutable, shared empty set. Built on AbstractSet, so equals, hashCode, iterators and toArray follow the
+ * java.util contracts; changing it throws UnsupportedOperationException.
  */
-public class EmptySet<T> implements Set<T> {
+public final class EmptySet<T> extends AbstractSet<T> {
 
 	private static final EmptySet<?> EMPTY = new EmptySet<Object>();
-	
+
 	@SuppressWarnings("unchecked")
 	public static <T> EmptySet<T> empty() {
 		return (EmptySet<T>) EMPTY;
 	}
-	
-	@Override
-	public int size() {
-		return 0;
-	}
 
-	@Override
-	public boolean isEmpty() {
-		return true;
-	}
-
-	@Override
-	public boolean contains(@Nonnull final Object o) {
-		return false;
+	private EmptySet() {
 	}
 
 	@Override
 	public Iterator<T> iterator() {
-		return new Iterator<T>() {
-			@Override
-			public boolean hasNext() {
-				return false;
-			}
-
-			@Override
-			public T next() {
-				throw new IllegalStateException("Set is EMPTY");
-			}
-		};
+		return Collections.emptyIterator();
 	}
 
 	@Override
-	public Object[] toArray() {
-		return new Object[] {};
+	public int size() {
+		return 0;
 	}
-
-	@SuppressWarnings({ "unchecked", "hiding" })
-	@Override
-	public <T> T[] toArray(T[] a) {
-		return (T[]) new Object[] {};
-	}
-
-	@Override
-	public boolean add(@Nonnull final T e) {
-		throw new IllegalStateException("Set is EMPTY");
-	}
-
-	@Override
-	public boolean remove(@Nonnull final Object o) {
-		throw new IllegalStateException("Set is EMPTY");
-	}
-
-	@Override
-	public boolean containsAll(@Nonnull final Collection<?> c) {
-		return false;
-	}
-
-	@Override
-	public boolean addAll(@Nonnull final Collection<? extends T> c) {
-		throw new IllegalStateException("Set is EMPTY");
-	}
-
-	@Override
-	public boolean retainAll(@Nonnull final Collection<?> c) {
-		throw new IllegalStateException("Set is EMPTY");
-	}
-
-	@Override
-	public boolean removeAll(Collection<?> c) {
-		throw new IllegalStateException("Set is EMPTY");
-	}
-
-	@Override
-	public void clear() {
-		// Ignore since there is no data
-	}
-
 }

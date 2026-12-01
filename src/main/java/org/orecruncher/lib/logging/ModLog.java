@@ -50,7 +50,10 @@ public class ModLog {
 
 	@Nonnull
 	private String[] formatLines(@Nonnull final String format, @Nullable final Object... parms) {
-		return StringUtils.split(String.format(format, parms), '\n');
+		// With nothing to fill in, the message is logged as it is: it may already be formatted, and a '%' in it
+		// (a file name, say) would make String.format throw instead of logging
+		final String text = parms == null || parms.length == 0 ? format : String.format(format, parms);
+		return StringUtils.split(text, '\n');
 	}
 
 	public static ModLog getLogger(@Nonnull final String id) {

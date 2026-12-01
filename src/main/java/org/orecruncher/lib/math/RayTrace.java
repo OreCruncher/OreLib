@@ -47,12 +47,17 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.RayTraceResult;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
+import net.minecraftforge.fml.relauncher.Side;
+import net.minecraftforge.fml.relauncher.SideOnly;
 
 /**
  * Helper class to raytrace from an entity in the direction they are looking. It
  * works similar to the getMouseOver() code, but tweaked to be able to plug in
  * any Entity.
+ *
+ * Client only: blocks are read from the client's chunk cache (WorldUtils), whatever world is passed.
  */
+@SideOnly(Side.CLIENT)
 public final class RayTrace {
 
 	private RayTrace() {

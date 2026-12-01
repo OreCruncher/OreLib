@@ -66,6 +66,9 @@ class PassThroughChunkCache implements IChunkCache, IBlockAccessEx {
 	public void update(@Nonnull final World world, @Nonnull final BlockPos min, @Nonnull final BlockPos max) {
 		final ChunkPos from = new ChunkPos(min);
 		final ChunkPos to = new ChunkPos(max);
+		// An area turned inside out, by a position past the int range (a vehicle mod's flung player)
+		if (to.x < from.x || to.z < from.z)
+			return;
 
 		if (this.anyEmpty || this.world != world || from.x < this.minCX || from.z < this.minCZ || to.x > this.maxCX
 				|| to.z > this.maxCZ) {
@@ -96,6 +99,16 @@ class PassThroughChunkCache implements IChunkCache, IBlockAccessEx {
 	public void clear() {
 		this.cache = null;
 		this.world = null;
+	}
+
+	/**
+	 * A chunk of the world loaded or unloaded: one inside the cached area means the cache holds a chunk the world no
+	 * longer has (respawning nearby reloads the chunks around the player as new ones), so it is built again on the
+	 * next update
+	 */
+	void chunkChanged(@Nonnull final World world, final int cX, final int cZ) {
+		if (world == this.world && cX >= this.minCX && cX <= this.maxCX && cZ >= this.minCZ && cZ <= this.maxCZ)
+			this.anyEmpty = true;
 	}
 
 	@Override
