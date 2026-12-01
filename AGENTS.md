@@ -13,6 +13,10 @@ config fix.
 - `LibInfo.VERSION` and `UPDATE_URL` come from the generated `org.orecruncher.Tags` (`injectTags`, from
   `gradle.properties`), which replaced FG2's `@VERSION@`/`@UPDATEURL@` tokens.
 - Jars aren't signed: the certificate fingerprint check was dropped in 3.6.0.2.
+- `version.json` is Forge's update file (`update_url`, and written out in `mcmod.info`: `master`'s copy, raw from
+  GitHub). A release adds its version under `1.12.2` and moves the promos; `VersionJsonTests` fails a build whose
+  version isn't listed, or that Forge's Gson can't read. 3.6.0.1 was released from the `1.12.2` branch, with only
+  this file's update on `master`, so a branch from `1.12.2` carries those two commits into its pull request.
 - Tests: `./gradlew test` (JUnit 5, `src/test`), plain unit tests with no game running; code that needs the game's
   translations (`Localization`, so `MinecraftClock`) can't be loaded there.
 
