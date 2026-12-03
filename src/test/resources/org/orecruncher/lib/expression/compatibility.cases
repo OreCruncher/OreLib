@@ -96,6 +96,11 @@ true        weather.isRaining == TRUE
 true        weather.isRaining = TRUE
 true        biome.isMountain <> FALSE
 true        weather.rainIntensity * 100 > 50
+# A game value is a float: 0.6 from the game is 0.6 written in a script
+true        weather.rainIntensity == 0.6
+false       weather.rainIntensity > 0.6
+true        weather.rainIntensity >= 0.6
+true        player.temperature == 0.25
 true        1 + 1 == 2
 true        dim.name == 'the_nether'
 false       dim.name == 'The_Nether'

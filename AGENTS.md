@@ -20,6 +20,23 @@ config fix.
 - Tests: `./gradlew test` (JUnit 5, `src/test`), plain unit tests with no game running; code that needs the game's
   translations (`Localization`, so `MinecraftClock`) can't be loaded there.
 
+## Script engine (`lib/scripting`)
+- Dynamic Surroundings' 26.x line's engine (lexer, reverse Polish, a tree folding constants, typed functions, `def.`
+  definitions swapped in whole), ported with its tests (`lib/scripting/**`). Built with Jabel (as Dynamic
+  Surroundings is): newer syntax at `--release 8`, but records, record patterns and `.formatted` were rewritten.
+  `lib/expression` stays as it was, for older Dynamic Surroundings versions on a newer OreLib; drop it once no
+  released one uses it.
+- Two dialects (`engine/ScriptDialect`): `MODERN`, the 26.x line's as it is (its tests), and `CLASSIC`, OreLib's
+  older language with the 26.x line's additions no older script could have used (`?:`, a minus before a name, double
+  quotes, `def.`). `CLASSIC` is held to `compatibility.cases` by `ScriptCompatibilityTests`, as the older engine is
+  by `ExpressionCompatibilityTests` (an `error` case may compile; an `evalerror` one may fail compiling instead:
+  either reads false and 0). What it changes: the lexer (`=`, `<>`, `%`, exponents), `!` as strong as `+`
+  (`RpnConverter.precedence`), values combined by the left side's kind at a float's precision (`ClassicValues`,
+  `Binary.from(..., dialect)`), names read with or without empty parentheses (`Compiler.classicNames`: 26.x's
+  names are functions with no arguments, the older ones variables), and the older functions beside 26.x's
+  (`ClassicFunctions`; `SIN` in degrees from OreLib's table, `math.sin` in radians). Game values reach scripts as
+  floats: compared at a double's precision, 0.6 from the game wasn't 0.6 in a script.
+
 ## Expression engine (`lib/expression`)
 - Dynamic Surroundings' condition scripts run through `ExpressionCache`. A variant that reads a live value
   (`Dynamic.*`) refreshes in every accessor, `compareTo` included: comparisons read the value directly, and a stale

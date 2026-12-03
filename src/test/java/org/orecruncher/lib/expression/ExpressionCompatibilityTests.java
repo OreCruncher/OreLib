@@ -58,7 +58,7 @@ public class ExpressionCompatibilityTests {
 	/**
 	 * A case: what the script gives, the script, and where it is in the file
 	 */
-	static final class Case {
+	public static final class Case {
 		final int line;
 		final String expected;
 		final String script;
@@ -67,6 +67,14 @@ public class ExpressionCompatibilityTests {
 			this.line = line;
 			this.expected = expected;
 			this.script = script;
+		}
+
+		public String expected() {
+			return this.expected;
+		}
+
+		public String script() {
+			return this.script;
 		}
 
 		@Override
@@ -78,7 +86,7 @@ public class ExpressionCompatibilityTests {
 	/**
 	 * The cases in the file, in order
 	 */
-	static List<Case> cases() throws IOException {
+	public static List<Case> cases() throws IOException {
 		final List<Case> cases = new ArrayList<>();
 		try (InputStream in = ExpressionCompatibilityTests.class.getResourceAsStream(CASES)) {
 			assertNotNull(in, CASES);
