@@ -24,15 +24,198 @@
 
 package org.orecruncher.lib;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
+import org.orecruncher.lib.ConfigProcessor.Category;
+import org.orecruncher.lib.ConfigProcessor.Comment;
+import org.orecruncher.lib.ConfigProcessor.DefaultValue;
+import org.orecruncher.lib.ConfigProcessor.MovedFrom;
+import org.orecruncher.lib.ConfigProcessor.Option;
+
+import net.minecraftforge.common.config.Configuration;
+import net.minecraftforge.common.config.Property;
 
 /**
- * Tests for the optional PATH field a config category class may have, given its category's path.
+ * Tests for ConfigProcessor: the optional PATH field a config category class may have, enum options, and options
+ * moved from where they were (MovedFrom). The configs are Forge's, made without a file.
  */
 public class ConfigProcessorTests {
+
+	public enum Style {
+		ROUND, DARK_ROUND, SQUARE, PIXELATED
+	}
+
+	public static class Enums {
+		@Category("fx")
+		@Comment("Effects")
+		public static class fx {
+			@Option("Style")
+			@DefaultValue("square")
+			@Comment("The style")
+			public static Style style = Style.ROUND;
+
+			@Option("Other")
+			@Comment("No default value: the field's own")
+			public static Style other = Style.DARK_ROUND;
+		}
+	}
+
+	private static Configuration enums(final Property... saved) {
+		Enums.fx.style = Style.ROUND;
+		Enums.fx.other = Style.DARK_ROUND;
+		final Configuration config = new Configuration();
+		for (final Property p : saved)
+			config.getCategory("fx").put(p.getName(), p);
+		ConfigProcessor.process(config, Enums.class);
+		return config;
+	}
+
+	@Test
+	public void anEnumTakesItsDefaultAsTextWithItsChoices() {
+		final Configuration config = enums();
+		assertSame(Style.SQUARE, Enums.fx.style);
+		assertSame(Style.DARK_ROUND, Enums.fx.other);
+		final Property prop = config.getCategory("fx").get("Style");
+		assertEquals(Property.Type.STRING, prop.getType());
+		assertEquals("square", prop.getString());
+		assertArrayEquals(new String[] { "round", "dark_round", "square", "pixelated" }, prop.getValidValues());
+	}
+
+	@Test
+	public void anEnumReadsANameInAnyCase() {
+		enums(new Property("Style", "Pixelated", Property.Type.STRING));
+		assertSame(Style.PIXELATED, Enums.fx.style);
+	}
+
+	@Test
+	public void anOrdinalSavedByAnIntOptionKeepsItsChoice() {
+		final Configuration config = enums(new Property("Style", "1", Property.Type.INTEGER));
+		assertSame(Style.DARK_ROUND, Enums.fx.style);
+		final Property prop = config.getCategory("fx").get("Style");
+		assertEquals(Property.Type.STRING, prop.getType());
+		assertEquals("dark_round", prop.getString());
+	}
+
+	@Test
+	public void aValueNamingNoConstantGivesTheDefault() {
+		final Configuration config = enums(new Property("Style", "hexagonal", Property.Type.STRING),
+				new Property("Other", "9", Property.Type.INTEGER));
+		assertSame(Style.SQUARE, Enums.fx.style);
+		assertEquals("square", config.getCategory("fx").get("Style").getString());
+		assertSame(Style.DARK_ROUND, Enums.fx.other);
+	}
+
+	public static class Moved {
+		@Category("effects")
+		@Comment("Effects")
+		public static class effects {
+			@Option("Block Effect Range")
+			@DefaultValue("40")
+			@Comment("Blocks")
+			@MovedFrom("Special Effect Range")
+			public static int blockRange = 40;
+
+			@Option("Entity Effect Range")
+			@DefaultValue("32")
+			@Comment("Entities")
+			@MovedFrom("Special Effect Range")
+			public static int entityRange = 32;
+
+			@Option("Footprint Style")
+			@DefaultValue("square")
+			@Comment("Footprints")
+			@MovedFrom(category = "player", value = "Footprints")
+			public static Style footprints = Style.SQUARE;
+		}
+
+		@Category("diagnostics")
+		@Comment("Diagnostics")
+		@MovedFrom("logging")
+		public static class diagnostics {
+			@Option("Enable Debug Logging")
+			@DefaultValue("false")
+			@Comment("Debug")
+			public static boolean debug = false;
+
+			@Option("Flag Mask")
+			@DefaultValue("0")
+			@Comment("Flags")
+			@MovedFrom(category = "logging", value = "Debug Flag Mask")
+			public static int flags = 0;
+		}
+	}
+
+	private static Configuration moved(final String[]... saved) {
+		Moved.effects.blockRange = 40;
+		Moved.effects.entityRange = 32;
+		Moved.effects.footprints = Style.SQUARE;
+		Moved.diagnostics.debug = false;
+		Moved.diagnostics.flags = 0;
+		final Configuration config = new Configuration();
+		for (final String[] p : saved)
+			config.getCategory(p[0]).put(p[1], new Property(p[1], p[2], Property.Type.valueOf(p[3])));
+		ConfigProcessor.process(config, Moved.class);
+		return config;
+	}
+
+	@Test
+	public void oneOldOptionGivesEachOptionMovedFromItItsValue() {
+		final Configuration config = moved(new String[] { "effects", "Special Effect Range", "24", "INTEGER" });
+		assertEquals(24, Moved.effects.blockRange);
+		assertEquals(24, Moved.effects.entityRange);
+		assertFalse(config.hasKey("effects", "Special Effect Range"));
+	}
+
+	@Test
+	public void anOptionMovedToAnotherCategoryLeavesThatEmptyCategoryGone() {
+		final Configuration config = moved(new String[] { "player", "Footprints", "3", "INTEGER" });
+		assertSame(Style.PIXELATED, Moved.effects.footprints);
+		assertEquals("pixelated", config.getCategory("effects").get("Footprint Style").getString());
+		assertFalse(config.hasCategory("player"));
+	}
+
+	@Test
+	public void aMovedCategoryBringsItsOptions() {
+		final Configuration config = moved(new String[] { "logging", "Enable Debug Logging", "true", "BOOLEAN" },
+				new String[] { "logging", "Debug Flag Mask", "5", "INTEGER" });
+		assertTrue(Moved.diagnostics.debug);
+		assertEquals(5, Moved.diagnostics.flags);
+		assertFalse(config.hasCategory("logging"));
+	}
+
+	@Test
+	public void theNewPlaceKeepsItsValueAndTheOldIsRemoved() {
+		final Configuration config = moved(new String[] { "effects", "Special Effect Range", "24", "INTEGER" },
+				new String[] { "effects", "Block Effect Range", "50", "INTEGER" });
+		assertEquals(50, Moved.effects.blockRange);
+		assertEquals(24, Moved.effects.entityRange);
+		assertFalse(config.hasKey("effects", "Special Effect Range"));
+	}
+
+	@Test
+	public void anOldCategoryWithOtherOptionsStays() {
+		final Configuration config = moved(new String[] { "player", "Footprints", "1", "INTEGER" },
+				new String[] { "player", "Something Else", "x", "STRING" });
+		assertSame(Style.DARK_ROUND, Moved.effects.footprints);
+		assertFalse(config.hasKey("player", "Footprints"));
+		assertTrue(config.hasKey("player", "Something Else"));
+	}
+
+	@Test
+	public void nothingMovedLeavesTheDefaults() {
+		final Configuration config = moved();
+		assertEquals(40, Moved.effects.blockRange);
+		assertEquals(32, Moved.effects.entityRange);
+		assertSame(Style.SQUARE, Moved.effects.footprints);
+		assertFalse(config.hasCategory("logging"));
+		assertFalse(config.hasCategory("player"));
+	}
 
 	static class WithPath {
 		static String PATH;

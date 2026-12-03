@@ -20,6 +20,21 @@ config fix.
 - Tests: `./gradlew test` (JUnit 5, `src/test`), plain unit tests with no game running; code that needs the game's
   translations (`Localization`, so `MinecraftClock`) can't be loaded there.
 
+## Config processor (`lib/ConfigProcessor`)
+- Builds a Forge `Configuration` from a class of annotated static fields (`@Category` classes nested for categories
+  and subcategories, `@Option` fields). Types: boolean, int, float, String, String[], and enums (3.7.0).
+- An enum is saved as text: the constant's name in lower case, read ignoring case, with the names as the property's
+  valid values (Forge's config screen cycles through them). `@DefaultValue` names the default (or gives its ordinal),
+  else the field's own value. A number saved by an int option of ordinals is read as the ordinal and rewritten as the
+  name, so an option can go from int to enum without losing players' choices; a value naming no constant gives the
+  default.
+- `@MovedFrom` (3.7.0): on an option, its old name (`value`) and category path (`category`), either left out where
+  unchanged; on a category class, the category's old path, for its options under the same names (an option's own
+  is looked at first). The old value is taken where the new place has none, then the old option is removed, and
+  its category once empty (unless it is still a processed category). Several options can move from one old option
+  (Dynamic Surroundings' Special Effect Range became two). Removals wait until every option is processed.
+  `ConfigProcessorTests` covers both, on a `Configuration` made without a file.
+
 ## Script engine (`lib/scripting`)
 - Dynamic Surroundings' 26.x line's engine (lexer, reverse Polish, a tree folding constants, typed functions, `def.`
   definitions swapped in whole), ported with its tests (`lib/scripting/**`). Built with Jabel (as Dynamic

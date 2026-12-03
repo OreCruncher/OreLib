@@ -30,6 +30,11 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
@@ -103,21 +108,55 @@ public final class ConfigProcessor {
 
 	}
 
+	/**
+	 * Where an option or a category was before, so a config written then keeps its value. On an option: its old
+	 * name ({@code value}) and category path ({@code category}), either left out where it is the same as now. On a
+	 * category class: the category's old path, for each of its options found there under the same name (an option's
+	 * own {@code MovedFrom} is looked at first). The old value is taken only where the new place has none; the old
+	 * option is removed either way, and its category with it once that is left empty (unless it is still one of the
+	 * processed categories). Several options may move from one old option, which then gives each its value.
+	 */
+	@Retention(RetentionPolicy.RUNTIME)
+	@Target({ ElementType.TYPE, ElementType.FIELD })
+	public static @interface MovedFrom {
+		String value() default "";
+
+		String category() default "";
+	}
+
+	/**
+	 * What one call of process saw: the options and categories it declares, and the old places options were moved
+	 * from, removed once every option has had its value.
+	 */
+	private static final class Moves {
+		final Set<String> options = new HashSet<>();
+		final Set<String> categories = new HashSet<>();
+		final List<String[]> old = new ArrayList<>();
+
+		static String key(@Nonnull final String category, @Nonnull final String name) {
+			return category.toLowerCase(Locale.ENGLISH) + '\u0000' + name;
+		}
+	}
+
 	public static void process(@Nonnull final Configuration config, @Nonnull final Class<?> clazz) {
 		process(config, clazz, null);
 	}
 
 	public static void process(@Nonnull final Configuration config, @Nonnull final Class<?> clazz,
 			@Nullable final Object parameters) {
-		process(config, null, clazz, parameters);
+		final Moves moves = new Moves();
+		process(config, null, clazz, parameters, moves);
+		removeMoved(config, moves);
 	}
 
 	private static void process(@Nonnull final Configuration config, @Nullable final String category,
-			@Nonnull final Class<?> clazz, @Nullable final Object parameters) {
+			@Nonnull final Class<?> clazz, @Nullable final Object parameters, @Nonnull final Moves moves) {
 		for (final Field field : clazz.getFields()) {
 			final Option annotation = field.getAnnotation(Option.class);
 			if (annotation != null) {
 				final String property = annotation.value();
+				if (category != null)
+					move(config, category, property, field, clazz, moves);
 				final String language = field.getAnnotation(LangKey.class) != null
 						? field.getAnnotation(LangKey.class).value()
 						: null;
@@ -175,6 +214,8 @@ public final class ConfigProcessor {
 						}
 						field.set(parameters, config.getFloat(property, category, dv, minFloat, maxFloat, comment));
 						prop.setValue(field.getFloat(parameters));
+					} else if (field.getType().isEnum()) {
+						processEnum(config, cat, category, property, field, parameters, defaultValue, comment);
 					} else if (fieldValue instanceof String) {
 						field.set(parameters, config.getString(property, category, defaultValue, comment));
 					} else if (fieldValue instanceof String[]) {
@@ -229,12 +270,130 @@ public final class ConfigProcessor {
 				}
 
 				setCategoryPath(c, s);
+				moves.categories.add(s.toLowerCase(Locale.ENGLISH));
 
 				final Comment com = c.getAnnotation(Comment.class);
 				if (com != null)
 					config.setCategoryComment(s, com.value());
 
-				process(config, s, c, parameters);
+				process(config, s, c, parameters, moves);
+			}
+		}
+	}
+
+	/**
+	 * An enum option, kept as text: the constant's name in lower case, matched ignoring case, with the names as the
+	 * property's valid values (the config screen cycles through them). Its default is DefaultValue's name or ordinal,
+	 * else the field's own value. A value saved as a number (the option was an int of ordinals) is taken as the
+	 * ordinal, so a config written then keeps its choice; one that names no constant gives the default.
+	 */
+	@SuppressWarnings("unchecked")
+	static void processEnum(@Nonnull final Configuration config, @Nonnull final ConfigCategory cat,
+			@Nonnull final String category, @Nonnull final String property, @Nonnull final Field field,
+			@Nullable final Object parameters, @Nullable final String defaultValue, @Nullable final String comment)
+			throws IllegalAccessException {
+		final Enum<?>[] constants = ((Class<? extends Enum<?>>) field.getType()).getEnumConstants();
+		final String[] names = new String[constants.length];
+		for (int i = 0; i < constants.length; i++)
+			names[i] = enumName(constants[i]);
+
+		Enum<?> dv = parseEnum(constants, defaultValue);
+		if (dv == null)
+			dv = (Enum<?>) field.get(parameters);
+		if (dv == null)
+			dv = constants[0];
+
+		final Property existing = cat.get(property);
+		if (existing != null && (existing.getType() != Property.Type.STRING || existing.isList())) {
+			final Enum<?> was = existing.isList() ? null : parseEnum(constants, existing.getString());
+			cat.remove(property);
+			cat.put(property, new Property(property, enumName(was != null ? was : dv), Property.Type.STRING));
+		}
+
+		Enum<?> value = parseEnum(constants, config.getString(property, category, enumName(dv), comment, names));
+		if (value == null)
+			value = dv;
+		field.set(parameters, value);
+		cat.get(property).set(enumName(value));
+	}
+
+	@Nonnull
+	static String enumName(@Nonnull final Enum<?> constant) {
+		return constant.name().toLowerCase(Locale.ROOT);
+	}
+
+	/**
+	 * The constant a config value names, ignoring case, or whose ordinal it is; null for anything else.
+	 */
+	@Nullable
+	static Enum<?> parseEnum(@Nonnull final Enum<?>[] constants, @Nullable final String text) {
+		if (StringUtils.isBlank(text))
+			return null;
+		final String value = text.trim();
+		for (final Enum<?> constant : constants)
+			if (constant.name().equalsIgnoreCase(value))
+				return constant;
+		if (StringUtils.isNumeric(value)) {
+			try {
+				final int ordinal = Integer.parseInt(value);
+				if (ordinal < constants.length)
+					return constants[ordinal];
+			} catch (final NumberFormatException e) {
+				// Too long for an int: no constant's
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Gives an option the value it had where it was before (MovedFrom), if it has none where it is now, and notes the
+	 * old places to remove once every option is processed.
+	 */
+	private static void move(@Nonnull final Configuration config, @Nonnull final String category,
+			@Nonnull final String property, @Nonnull final Field field, @Nonnull final Class<?> clazz,
+			@Nonnull final Moves moves) {
+		moves.options.add(Moves.key(category, property));
+
+		final List<String[]> from = new ArrayList<>(2);
+		final MovedFrom option = field.getAnnotation(MovedFrom.class);
+		if (option != null)
+			from.add(new String[] { StringUtils.isEmpty(option.category()) ? category : option.category(),
+					StringUtils.isEmpty(option.value()) ? property : option.value() });
+		final MovedFrom group = clazz.getAnnotation(MovedFrom.class);
+		if (group != null && !StringUtils.isEmpty(group.value()))
+			from.add(new String[] { group.value(), property });
+		if (from.isEmpty())
+			return;
+
+		moves.old.addAll(from);
+		if (config.hasKey(category, property))
+			return;
+		for (final String[] old : from) {
+			if (!config.hasKey(old[0], old[1]))
+				continue;
+			final Property was = config.getCategory(old[0]).get(old[1]);
+			final Property now = was.isList() ? new Property(property, was.getStringList(), was.getType())
+					: new Property(property, was.getString(), was.getType());
+			config.getCategory(category).put(property, now);
+			return;
+		}
+	}
+
+	/**
+	 * Removes the options moved elsewhere (unless one is still an option where it is), and their categories once left
+	 * empty, unless processed.
+	 */
+	private static void removeMoved(@Nonnull final Configuration config, @Nonnull final Moves moves) {
+		for (final String[] old : moves.old) {
+			if (moves.options.contains(Moves.key(old[0], old[1])) || !config.hasCategory(old[0]))
+				continue;
+			ConfigCategory cat = config.getCategory(old[0]);
+			cat.remove(old[1]);
+			while (cat != null && cat.isEmpty() && cat.getChildren().isEmpty()
+					&& !moves.categories.contains(cat.getQualifiedName().toLowerCase(Locale.ENGLISH))) {
+				final ConfigCategory parent = cat.parent;
+				config.removeCategory(cat);
+				cat = parent;
 			}
 		}
 	}
