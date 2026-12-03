@@ -57,6 +57,16 @@ public final class ScriptEngine implements IConfigureDefinition {
     }
 
     /**
+     * Every name defined in code, variables' and functions', sorted ignoring case (not the config files' def. names)
+     */
+    public Set<String> names() {
+        var names = new java.util.TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
+        names.addAll(this.environment.variables.keySet());
+        names.addAll(this.environment.functions.keySet());
+        return names;
+    }
+
+    /**
      * The language this engine reads
      */
     public ScriptDialect dialect() {

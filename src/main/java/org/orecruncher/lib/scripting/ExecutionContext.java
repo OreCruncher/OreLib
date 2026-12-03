@@ -28,6 +28,8 @@ package org.orecruncher.lib.scripting;
 
 import com.google.common.base.Preconditions;
 import org.orecruncher.lib.scripting.engine.expression.Expression;
+import org.orecruncher.lib.scripting.engine.ClassicValues;
+import org.orecruncher.lib.scripting.engine.ScriptDialect;
 import org.orecruncher.lib.scripting.engine.ScriptEngine;
 import org.orecruncher.lib.scripting.engine.ScriptException;
 import org.orecruncher.lib.scripting.engine.ScriptHelpers;
@@ -61,12 +63,70 @@ public final class ExecutionContext {
     // Incremented whenever definitions change so that compile failures are retried with the new definitions
     private volatile int generation;
 
+    // Why each script that failed to compile with the current definitions did, keyed by script text
+    private final Map<String, String> compileProblems = new ConcurrentHashMap<>();
+    // The scripts that have failed, compiling or evaluating, in the order they first did, for diagnostics
+    private final Set<String> failing = java.util.Collections.synchronizedSet(new java.util.LinkedHashSet<>());
+
     public ExecutionContext(final String contextName, IScriptLog logger) {
+        this(contextName, logger, ScriptDialect.MODERN);
+    }
+
+    /**
+     * A context reading a dialect: {@link ScriptDialect#CLASSIC} for scripts written for OreLib's older engine, where a
+     * blank script is true and any result reads as a condition (a number is true unless 0, text only if it says TRUE)
+     */
+    public ExecutionContext(final String contextName, IScriptLog logger, ScriptDialect dialect) {
         this.logger = logger;
         this.contextName = contextName;
         this.scriptFailures = LogThrottle.oncePerKey(logger, "script errors", "the script definitions change");
-        this.engine = new ScriptEngine();
+        this.engine = new ScriptEngine(dialect);
         this.logger.info("[%s] Configured", this.contextName);
+    }
+
+    /**
+     * The language this context reads
+     */
+    public ScriptDialect dialect() {
+        return this.engine.dialect();
+    }
+
+    /**
+     * Every name scripts can use here, variables' and functions', defined in code, sorted ignoring case
+     */
+    public Set<String> names() {
+        return this.engine.names();
+    }
+
+    /**
+     * Compiles a script now, if it isn't already, as a config loads, so a broken one is reported then rather than when
+     * first used
+     *
+     * @return why it doesn't compile, or empty if it does
+     */
+    public Optional<String> compileProblem(final Script script) {
+        Preconditions.checkNotNull(script);
+        this.getExpression(script);
+        return Optional.ofNullable(this.compileProblems.get(script.asString()));
+    }
+
+    /**
+     * The scripts that have failed, compiling or evaluating, in the order they first did
+     */
+    public List<String> failingScripts() {
+        synchronized (this.failing) {
+            return new ArrayList<>(this.failing);
+        }
+    }
+
+    /**
+     * Evaluates a script as text, as the diagnostics show it: a failed one gives why
+     */
+    public String evalAsString(final Script script) {
+        var value = this.eval(script).orElse(null);
+        if (this.dialect() == ScriptDialect.CLASSIC)
+            return ClassicValues.asString(value);
+        return value == null ? "null" : ScriptHelpers.toStringValue(value);
     }
 
     public void add(final VariableSet varSet) {
@@ -127,6 +187,8 @@ public final class ExecutionContext {
 
         if (value instanceof Boolean b)
             return b;
+        if (this.dialect() == ScriptDialect.CLASSIC)
+            return ClassicValues.asBoolean(value);
         var converted = ScriptHelpers.tryToBoolean(value);
         if (converted != null)
             return converted;
@@ -163,16 +225,20 @@ public final class ExecutionContext {
     }
 
     private void reportScriptError(final Script script, final ScriptException e) {
+        this.failing.add(script.asString());
         this.scriptFailures.error(script.asString(), e, () -> e.getMessageForLogging(script.asString()));
     }
 
     private void reportUnexpectedError(final Script script, final Throwable t) {
+        this.failing.add(script.asString());
         this.scriptFailures.error(script.asString(), t, "Error executing script: %s", script.asString());
     }
 
     private void onDefinitionsChanged() {
         this.generation++;
         this.failedCompiles.clear();
+        this.compileProblems.clear();
+        this.failing.clear();
         this.scriptFailures.reset();
     }
 
@@ -200,6 +266,12 @@ public final class ExecutionContext {
         if (cached != null)
             return cached;
 
+        // The classic dialect's blank script is true: a sound or effect with no conditions always plays
+        if (this.dialect() == ScriptDialect.CLASSIC && script.trim().isEmpty()) {
+            Expression always = () -> Boolean.TRUE;
+            this.cache(this.expressions, script, always, gen);
+            return always;
+        }
         try {
             var compiled = this.engine.compile(script);
             this.cache(this.expressions, script, compiled, gen);
@@ -209,11 +281,15 @@ public final class ExecutionContext {
             this.logger.error(e, "%s", msg);
             var error = e.asExpression();
             this.cache(this.failedCompiles, script, error, gen);
+            this.compileProblems.put(script, e.getMessage());
+            this.failing.add(script);
             return error;
         } catch (final Throwable t) {
             this.logger.error(t, "Error compiling script: %s", t.getMessage());
             var error = makeErrorFunction(t);
             this.cache(this.failedCompiles, script, error, gen);
+            this.compileProblems.put(script, String.valueOf(t.getMessage()));
+            this.failing.add(script);
             return error;
         }
     }

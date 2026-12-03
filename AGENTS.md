@@ -36,6 +36,11 @@ config fix.
   names are functions with no arguments, the older ones variables), and the older functions beside 26.x's
   (`ClassicFunctions`; `SIN` in degrees from OreLib's table, `math.sin` in radians). Game values reach scripts as
   floats: compared at a double's precision, 0.6 from the game wasn't 0.6 in a script.
+- `ExecutionContext(name, log, ScriptDialect.CLASSIC)` is what Dynamic Surroundings uses: a blank script is true,
+  any result reads as a condition (`ClassicValues.asBoolean`), `compileProblem(script)` compiles one as a config loads
+  (reported there, naming where), `failingScripts()` lists those that failed compiling or evaluating (the diagnostics'
+  "BAD SCRIPT" lines), `evalAsString` gives a diagnostics line, `names()` every name defined in code. A failed
+  evaluation is tried again the next time, and logged once until the definitions change (`ClassicContextTests`).
 
 ## Expression engine (`lib/expression`)
 - Dynamic Surroundings' condition scripts run through `ExpressionCache`. A variant that reads a live value
