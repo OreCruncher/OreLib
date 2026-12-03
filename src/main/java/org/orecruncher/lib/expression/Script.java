@@ -85,7 +85,7 @@ public final class Script {
 		if (this.program == null)
 			return this.error;
 		try {
-			return this.program.eval();
+			return settled(this.program.eval());
 		} catch (final Throwable t) {
 			// Compiles, but couldn't be evaluated this time; the first failure is logged
 			final boolean first = this.error == null;
@@ -94,6 +94,22 @@ public final class Script {
 			this.owner.evaluationFailed(this, first);
 			return this.error;
 		}
+	}
+
+	/**
+	 * A live variable's value, read now: a script that is only a variable gives the variable itself, which reads its
+	 * value in each accessor, after this script's evaluation had returned; one that threw while the world loaded then
+	 * threw at the caller rather than giving the error value
+	 */
+	@Nonnull
+	private static IVariant settled(@Nonnull final IVariant result) {
+		if (!(result instanceof IDynamicVariant))
+			return result;
+		if (result instanceof BooleanValue)
+			return result.asBoolean() ? Expression.TRUE : Expression.FALSE;
+		if (result instanceof NumberValue)
+			return new NumberValue(result.asNumber());
+		return new StringValue(result.asString());
 	}
 
 	/**

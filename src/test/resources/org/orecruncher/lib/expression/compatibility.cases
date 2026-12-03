@@ -1,0 +1,226 @@
+# The script language as Dynamic Surroundings' configs and resource packs use it today: OreLib's expression engine
+# (lib/expression). ExpressionCompatibilityTests runs every case against ExpressionCache; an engine that replaces it
+# runs the same file, so a script that worked keeps its answer.
+#
+# Each case is a line: what the script gives, then the script.
+#   true / false   a condition's answer (read as a boolean)
+#   a number       its value (read as a number, to within 0.001)
+#   'text'         its value read as text
+#   error          today's engine refuses to compile it. No pack can depend on such a script, so a new engine may
+#                  accept it (a minus sign before a name, -dim.id, is one)
+#   evalerror      it compiles, but evaluating it fails: today a condition reads false and a number 0
+# Lines starting with # are comments; a "# quirk" note marks behavior kept because a script may rely on it.
+#
+# The variables (ExpressionCompatibilityTests.variables), as Dynamic Surroundings defines kinds of them:
+#   dim.id -1, dim.name 'the_nether', weather.isRaining true, weather.isThundering false, weather.rainIntensity 0.6,
+#   biome.isMountain true, biome.isSwamp false, biome.name 'Extreme Hills', player.temperature 0.25,
+#   flaky.value throws when evaluated (as a variable may while the world loads)
+
+# --- Literals and constants
+true        TRUE
+false       FALSE
+# Names are matched ignoring case: variables, constants and functions
+true        true
+true        True
+3.14159     PI
+3.14159     pi
+2.71828     e
+42          42
+-3          -3
+2.5         2.5
+100         1e2
+0.15        1.5e-1
+1200        1.2E+3
+# A number can't start with its decimal point
+error       .5
+'abc'       'abc'
+'a b c'     'a b c'
+# Only single quotes make text
+error       "abc"
+error       'unterminated
+
+# --- Variables
+-1          dim.id
+'the_nether' dim.name
+true        weather.isRaining
+false       weather.isThundering
+0.6         weather.rainIntensity
+true        biome.isMountain
+true        BIOME.ISMOUNTAIN
+true        Biome.IsMountain
+error       weather.isRainy
+# quirk: empty parentheses after a name are passed over, so the 26.x line's call form already reads
+true        weather.isRaining()
+-1          dim.id()
+evalerror   flaky.value
+
+# --- Arithmetic
+4           1 + 3
+-2          3 - 5
+-2          3 -5
+8           3 - -5
+4           3--1
+-2          2*-1
+6           2 * 3
+2.5         5 / 2
+1           7 % 3
+# quirk: % keeps the sign of the left side, as Java's does
+-1          -7 % 3
+7           1 + 2 * 3
+9           (1 + 2) * 3
+5           10 - 2 - 3
+2           8 / 2 / 2
+2           2 * 3 % 4
+60          weather.rainIntensity * 100
+true        1 / 0 > 1000000
+# No power operator
+error       2 ^ 3
+# A minus sign before a name isn't negation: there is no unary minus but on a number
+error       -dim.id
+error       - 5
+-5          (-5)
+
+# --- Comparisons
+true        1 < 2
+false       2 < 1
+true        2 <= 2
+true        3 > 2
+true        3 >= 3
+true        dim.id == -1
+true        dim.id==-1
+false       dim.id!=-1
+true        dim.id>-2
+true        dim.id = -1
+true        dim.id <> 0
+true        weather.isRaining == TRUE
+true        weather.isRaining = TRUE
+true        biome.isMountain <> FALSE
+true        weather.rainIntensity * 100 > 50
+true        1 + 1 == 2
+true        dim.name == 'the_nether'
+false       dim.name == 'The_Nether'
+true        biome.name == 'Extreme Hills'
+true        'a' < 'b'
+true        'abc' == 'abc'
+# quirk: a number compared with text that isn't a number is compared as text: never equal, and no failure
+false       dim.id == 'nether'
+true        dim.id != 'nether'
+# A number compared with text that is a number reads it as a number
+true        dim.id == '-1'
+true        5 == '5.0'
+# quirk: text on the left compares as text, so the same pair the other way round differs
+true        '5' == 5
+false       '5.0' == 5
+# Booleans compare as booleans, numbers as numbers
+true        TRUE == 1
+true        1 == TRUE
+true        FALSE == 0
+true        TRUE == 5
+
+# --- Logic
+true        TRUE && TRUE
+false       TRUE && FALSE
+true        TRUE || FALSE
+false       FALSE || FALSE
+true        !FALSE
+false       !TRUE
+true        ! FALSE
+true        !!TRUE
+true        !(!weather.isRaining)
+false       !weather.isRaining && biome.isMountain
+true        !biome.isSwamp && biome.isMountain
+true        TRUE || FALSE && FALSE
+false       (TRUE || FALSE) && FALSE
+true        (!weather.isThundering || biome.isSwamp)
+true        !((!weather.isRaining && biome.isMountain) || biome.isSwamp)
+true        weather.isRaining && (biome.isMountain || biome.isSwamp) && !weather.isThundering
+true        1 < 2 == TRUE
+true        1 == 1 < 2
+# A number or text as a condition: a number is true unless 0, text only if it says TRUE
+true        5 && TRUE
+false       0 || FALSE
+true        'TRUE' && TRUE
+true        'true' && TRUE
+false       'yes' || FALSE
+# && and || look at their right side only when they need to
+false       FALSE && flaky.value
+true        TRUE || flaky.value
+evalerror   flaky.value && TRUE
+
+# --- ! and arithmetic. quirk: ! is as strong as + and -, and weaker than *, / and %
+true        !0 * 5
+true        !1 * 0
+true        !weather.isThundering == TRUE
+false       !weather.isRaining == TRUE
+
+# --- Text
+'abcdef'    'abc' + 'def'
+'a1'        'a' + 1
+'n2.5'      'n' + 2.5
+'the_nether!' dim.name + '!'
+evalerror   1 + 'a'
+
+# --- Booleans in arithmetic. quirk: TRUE + 1 is a boolean (or), 1 + TRUE a number
+true        TRUE + 1
+2           1 + TRUE
+
+# --- Functions
+1           IF(weather.isRaining, 1, 2)
+2           IF(weather.isThundering, 1, 2)
+'wet'       IF(weather.isRaining, 'wet', 'dry')
+3           IF(FALSE, flaky.value, 3)
+3           if(FALSE, flaky.value, 3)
+false       NOT(TRUE)
+true        NOT(biome.isSwamp)
+true        MATCH('the_.*', dim.name)
+false       MATCH('nether', dim.name)
+true        MATCH('.*nether', dim.name)
+error       MATCH('[', dim.name)
+true        ONEOF(dim.id, 0, -1, 1)
+false       ONEOF(dim.id, 0, 1)
+true        ONEOF(dim.name, 'overworld', 'the_nether')
+evalerror   ONEOF(1)
+2           MAX(1, 2)
+3           MAX(3, 1, 2)
+1           MIN(3, 1, 2)
+-1          MAX(-1, -2)
+'b'         MAX('a', 'b')
+1           MAX(1, !FALSE)
+evalerror   MAX()
+2           ABS(-2)
+3           ROUND(2.5)
+-2          ROUND(-2.5)
+2           ROUND(2.4)
+-2          FLOOR(-1.5)
+2           CEILING(1.2)
+4           SQRT(16)
+3           CLAMP(5, 0, 3)
+0           CLAMP(-5, 0, 3)
+1.5         CLAMP(1.5, 0, 3)
+# The trigonometry is in degrees
+1           SIN(90)
+1           COS(0)
+# quirk: from a table of sines, to within a percent or so
+true        TAN(45) > 0.99 && TAN(45) < 1.01
+3.14159     RAD(180)
+180         DEG(PI)
+2           max(1, 2)
+error       NOT(1, 2)
+error       FOO(1)
+# A function's name alone is no value
+error       MAX
+true        MAX(dim.id, 0) == 0
+
+# --- Space
+2             1+1
+2           1 + 1
+true        	weather.isRaining
+
+# --- Malformed
+error       1 +
+error       (1 + 2
+error       1 + 2)
+error       ()
+error       1 2
+error       weather.isRaining biome.isMountain
+error       && TRUE

@@ -39,6 +39,13 @@ config fix.
   a literal regular expression then, so a bad one fails the script at once. `MATCH`'s patterns are compiled once
   (`Patterns`, bounded at 256), not on every evaluation.
 - `ExpressionCache.add` warns of a variable defined twice (names are matched ignoring case).
+- The language as packs use it is held by `ExpressionCompatibilityTests`, every case in
+  `src/test/resources/org/orecruncher/lib/expression/compatibility.cases` (answer, then script; quirks marked): an
+  engine that replaces this one must give the same answers (an `error` case only says today's engine refuses it).
+  Empty parentheses after a name are passed over (`weather.isRaining()` reads), `!` is as strong as `+` and weaker
+  than `*`, text on the left of a comparison compares as text (`'5.0' == 5` is false, `5 == '5.0'` true).
+- A script that is only a live variable gave the variable itself, read by the caller after `Script.eval` returned:
+  one that threw (while the world loads) threw at the caller. `Script.eval` reads it inside its catch (`settled`).
 - A unary operator (`!`) may follow `(` or `,`: `(!a || b)`, `MAX(1, !b)`. The shunting yard refused any operator
   there, so Dynamic Surroundings' `!((!a && b) || c)` failed to compile; binary ones still need a left operand.
 - Trying a build in Dynamic Surroundings before it is on CurseForge: in that repository,
