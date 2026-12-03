@@ -34,7 +34,11 @@ config fix.
   its category once empty (unless it is still a processed category). Several options can move from one old option
   (Dynamic Surroundings' Special Effect Range became two), and an option can name several old places (repeated,
   tried in order: one moved twice). Removals wait until every option is processed.
-  `ConfigProcessorTests` covers both, on a `Configuration` made without a file.
+- Each category keeps its options in the order the class declares them (3.7.0, `setPropertyOrder`): Forge's config
+  screen and the file follow it, where Forge sorted them by name. It relies on the JVM giving fields in declaration
+  order (HotSpot does; the language doesn't promise it). A property only the file has comes after them. Subcategories too: javac writes nested classes
+  last declared first, as the JVM hands them back, so they are taken in reverse (tested, should a compiler differ).
+- `ConfigProcessorTests` covers these, on a `Configuration` made without a file.
 
 ## Script engine (`lib/scripting`)
 - Dynamic Surroundings' 26.x line's engine (lexer, reverse Polish, a tree folding constants, typed functions, `def.`

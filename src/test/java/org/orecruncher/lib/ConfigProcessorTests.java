@@ -31,6 +31,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 import org.orecruncher.lib.ConfigProcessor.Category;
 import org.orecruncher.lib.ConfigProcessor.Comment;
@@ -38,6 +42,7 @@ import org.orecruncher.lib.ConfigProcessor.DefaultValue;
 import org.orecruncher.lib.ConfigProcessor.MovedFrom;
 import org.orecruncher.lib.ConfigProcessor.Option;
 
+import net.minecraftforge.common.config.ConfigCategory;
 import net.minecraftforge.common.config.Configuration;
 import net.minecraftforge.common.config.Property;
 
@@ -273,5 +278,64 @@ public class ConfigProcessorTests {
 		final WithInstancePath instance = new WithInstancePath();
 		ConfigProcessor.setCategoryPath(WithInstancePath.class, "rain");
 		assertNull(instance.PATH);
+	}
+
+	public static class Ordered {
+		@Category("order")
+		public static class order {
+			@Option("Zebra")
+			public static boolean zebra = false;
+
+			@Option("Apple")
+			public static int apple = 0;
+
+			@Option("Mango")
+			public static float mango = 0F;
+		}
+	}
+
+	@Test
+	public void optionsKeepTheOrderTheClassDeclares() {
+		final Configuration config = new Configuration();
+		config.getCategory("order").put("Kiwi", new Property("Kiwi", "x", Property.Type.STRING));
+		ConfigProcessor.process(config, Ordered.class);
+		final List<String> names = new ArrayList<>();
+		for (final Property p : config.getCategory("order").getOrderedValues())
+			names.add(p.getName());
+		// One only the file has comes after the declared options
+		assertEquals(Arrays.asList("Zebra", "Apple", "Mango", "Kiwi"), names);
+	}
+
+	public static class Nested {
+		@Category("outer")
+		public static class outer {
+			@Category("zebra")
+			public static class zebra {
+				@Option("A")
+				public static boolean a = false;
+			}
+
+			@Category("apple")
+			public static class apple {
+				@Option("B")
+				public static boolean b = false;
+			}
+
+			@Category("mango")
+			public static class mango {
+				@Option("C")
+				public static boolean c = false;
+			}
+		}
+	}
+
+	@Test
+	public void subcategoriesKeepTheOrderTheClassDeclares() {
+		final Configuration config = new Configuration();
+		ConfigProcessor.process(config, Nested.class);
+		final List<String> names = new ArrayList<>();
+		for (final ConfigCategory c : config.getCategory("outer").getChildren())
+			names.add(c.getName());
+		assertEquals(Arrays.asList("zebra", "apple", "mango"), names);
 	}
 }

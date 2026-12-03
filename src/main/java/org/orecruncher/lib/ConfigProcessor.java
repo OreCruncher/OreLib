@@ -163,10 +163,12 @@ public final class ConfigProcessor {
 
 	private static void process(@Nonnull final Configuration config, @Nullable final String category,
 			@Nonnull final Class<?> clazz, @Nullable final Object parameters, @Nonnull final Moves moves) {
+		final List<String> order = new ArrayList<>();
 		for (final Field field : clazz.getFields()) {
 			final Option annotation = field.getAnnotation(Option.class);
 			if (annotation != null) {
 				final String property = annotation.value();
+				order.add(property);
 				if (category != null)
 					move(config, category, property, field, clazz, moves);
 				final String language = field.getAnnotation(LangKey.class) != null
@@ -261,8 +263,19 @@ public final class ConfigProcessor {
 			}
 		}
 
-		// Look for inner static classes with Category tags and recurse
-		for (final Class<?> c : clazz.getDeclaredClasses()) {
+		// The options in the order the class declares them, for the config screen and the file (Forge sorts them by
+		// name otherwise). The JVM gives a class's fields in declaration order, though the language doesn't promise it.
+		// Any property the category has beyond these (one only the file has) follows them.
+		if (category != null && !order.isEmpty())
+			config.getCategory(category).setPropertyOrder(order);
+
+		// Look for inner static classes with Category tags and recurse, in the order the class declares them, so the
+		// subcategories are made (and listed, on the config screen and in the file) in that order. javac writes a
+		// class's nested classes last declared first, and the JVM hands them back as written, so they are taken in
+		// reverse: ConfigProcessorTests fails should a compiler write them otherwise.
+		final Class<?>[] nested = clazz.getDeclaredClasses();
+		for (int i = nested.length - 1; i >= 0; i--) {
+			final Class<?> c = nested[i];
 			final Category annotation = c.getAnnotation(Category.class);
 			if (annotation != null) {
 				final String s = StringUtils.isEmpty(category) ? annotation.value()
