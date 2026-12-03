@@ -36,6 +36,11 @@ config fix.
   names are functions with no arguments, the older ones variables), and the older functions beside 26.x's
   (`ClassicFunctions`; `SIN` in degrees from OreLib's table, `math.sin` in radians). Game values reach scripts as
   floats: compared at a double's precision, 0.6 from the game wasn't 0.6 in a script.
+- An unknown name's error suggests the nearest known one, both dialects (`engine/NameSuggestions`, from the older
+  engine's `Compiler.suggestion`: within a quarter of the name's length in edits, ignoring case, of every name in
+  code and the config files' `def.` names): "Unable to locate variable 'diurnal.isDayy' (did you mean
+  'diurnal.isDay'?)", and for a call `RpnConverter` names the function ("Unexpected '(': Unable to locate function
+  'math.sqr' (did you mean 'math.sqrt'?)"; 26.x's says only "(undefined function/typo?)"). Not in the 26.x line yet.
 - `ExecutionContext(name, log, ScriptDialect.CLASSIC)` is what Dynamic Surroundings uses: a blank script is true,
   any result reads as a condition (`ClassicValues.asBoolean`), `compileProblem(script)` compiles one as a config loads
   (reported there, naming where), `failingScripts()` lists those that failed compiling or evaluating (the diagnostics'

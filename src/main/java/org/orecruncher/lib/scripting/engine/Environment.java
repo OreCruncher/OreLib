@@ -112,7 +112,8 @@ public final class Environment {
             function = this.defined.functions().get(token.lexeme());
         if (function != null)
             return function;
-        ScriptException.throwException(token, String.format("Unable to locate function '%s'", token.lexeme()));
+        ScriptException.throwException(token, String.format("Unable to locate function '%s'%s", token.lexeme(),
+                NameSuggestions.suggestion(token.lexeme(), this.allNames())));
         return null;
     }
 
@@ -122,8 +123,27 @@ public final class Environment {
             variableHandler = this.defined.variables().get(token.lexeme());
         if (variableHandler != null)
             return variableHandler.handler;
-        ScriptException.throwException(token, String.format("Unable to locate variable '%s'", token.lexeme()));
+        ScriptException.throwException(token, String.format("Unable to locate variable '%s'%s", token.lexeme(),
+                NameSuggestions.suggestion(token.lexeme(), this.allNames())));
         return null;
+    }
+
+    /**
+     * " (did you mean 'x'?)" for the known name nearest a misspelled one, or nothing if none is close
+     */
+    String suggestion(String name) {
+        return NameSuggestions.suggestion(name, this.allNames());
+    }
+
+    /**
+     * Every name known: variables' and functions', defined in code and by the config files, for suggesting one
+     */
+    private java.util.List<String> allNames() {
+        var names = new java.util.ArrayList<String>(this.variables.keySet());
+        names.addAll(this.functions.keySet());
+        names.addAll(this.defined.variables().keySet());
+        names.addAll(this.defined.functions().keySet());
+        return names;
     }
 
     void defineFunction(ScriptFunction function) {
