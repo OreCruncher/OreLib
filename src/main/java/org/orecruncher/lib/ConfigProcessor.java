@@ -25,6 +25,7 @@
 package org.orecruncher.lib;
 
 import java.lang.annotation.ElementType;
+import java.lang.annotation.Repeatable;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
@@ -114,14 +115,25 @@ public final class ConfigProcessor {
 	 * category class: the category's old path, for each of its options found there under the same name (an option's
 	 * own {@code MovedFrom} is looked at first). The old value is taken only where the new place has none; the old
 	 * option is removed either way, and its category with it once that is left empty (unless it is still one of the
-	 * processed categories). Several options may move from one old option, which then gives each its value.
+	 * processed categories). Several options may move from one old option, which then gives each its value. An
+	 * option may name several old places (repeated), tried in order: the first holding a value gives it.
 	 */
 	@Retention(RetentionPolicy.RUNTIME)
 	@Target({ ElementType.TYPE, ElementType.FIELD })
+	@Repeatable(MovedFroms.class)
 	public static @interface MovedFrom {
 		String value() default "";
 
 		String category() default "";
+	}
+
+	/**
+	 * The container of a repeated MovedFrom
+	 */
+	@Retention(RetentionPolicy.RUNTIME)
+	@Target({ ElementType.TYPE, ElementType.FIELD })
+	public static @interface MovedFroms {
+		MovedFrom[] value();
 	}
 
 	/**
@@ -355,13 +367,12 @@ public final class ConfigProcessor {
 		moves.options.add(Moves.key(category, property));
 
 		final List<String[]> from = new ArrayList<>(2);
-		final MovedFrom option = field.getAnnotation(MovedFrom.class);
-		if (option != null)
+		for (final MovedFrom option : field.getAnnotationsByType(MovedFrom.class))
 			from.add(new String[] { StringUtils.isEmpty(option.category()) ? category : option.category(),
 					StringUtils.isEmpty(option.value()) ? property : option.value() });
-		final MovedFrom group = clazz.getAnnotation(MovedFrom.class);
-		if (group != null && !StringUtils.isEmpty(group.value()))
-			from.add(new String[] { group.value(), property });
+		for (final MovedFrom group : clazz.getAnnotationsByType(MovedFrom.class))
+			if (!StringUtils.isEmpty(group.value()))
+				from.add(new String[] { group.value(), property });
 		if (from.isEmpty())
 			return;
 

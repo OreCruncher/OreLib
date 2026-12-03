@@ -134,6 +134,17 @@ public class ConfigProcessorTests {
 			public static Style footprints = Style.SQUARE;
 		}
 
+		@Category("blocks")
+		@Comment("Block effects")
+		public static class blocks {
+			@Option("Block Effect Range")
+			@DefaultValue("40")
+			@Comment("Moved twice: from effects, which had it from Special Effect Range")
+			@MovedFrom(category = "effects", value = "Block Effect Range")
+			@MovedFrom(category = "effects", value = "Special Effect Range")
+			public static int range = 40;
+		}
+
 		@Category("diagnostics")
 		@Comment("Diagnostics")
 		@MovedFrom("logging")
@@ -157,6 +168,7 @@ public class ConfigProcessorTests {
 		Moved.effects.footprints = Style.SQUARE;
 		Moved.diagnostics.debug = false;
 		Moved.diagnostics.flags = 0;
+		Moved.blocks.range = 40;
 		final Configuration config = new Configuration();
 		for (final String[] p : saved)
 			config.getCategory(p[0]).put(p[1], new Property(p[1], p[2], Property.Type.valueOf(p[3])));
@@ -205,6 +217,15 @@ public class ConfigProcessorTests {
 		assertSame(Style.DARK_ROUND, Moved.effects.footprints);
 		assertFalse(config.hasKey("player", "Footprints"));
 		assertTrue(config.hasKey("player", "Something Else"));
+	}
+
+	@Test
+	public void severalOldPlacesAreTriedInOrder() {
+		moved(new String[] { "effects", "Special Effect Range", "24", "INTEGER" });
+		assertEquals(24, Moved.blocks.range);
+		moved(new String[] { "effects", "Special Effect Range", "24", "INTEGER" },
+				new String[] { "effects", "Block Effect Range", "50", "INTEGER" });
+		assertEquals(50, Moved.blocks.range);
 	}
 
 	@Test

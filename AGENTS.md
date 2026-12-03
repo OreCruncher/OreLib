@@ -32,7 +32,8 @@ config fix.
   unchanged; on a category class, the category's old path, for its options under the same names (an option's own
   is looked at first). The old value is taken where the new place has none, then the old option is removed, and
   its category once empty (unless it is still a processed category). Several options can move from one old option
-  (Dynamic Surroundings' Special Effect Range became two). Removals wait until every option is processed.
+  (Dynamic Surroundings' Special Effect Range became two), and an option can name several old places (repeated,
+  tried in order: one moved twice). Removals wait until every option is processed.
   `ConfigProcessorTests` covers both, on a `Configuration` made without a file.
 
 ## Script engine (`lib/scripting`)
