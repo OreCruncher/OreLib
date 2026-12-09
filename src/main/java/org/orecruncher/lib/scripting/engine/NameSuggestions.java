@@ -30,7 +30,7 @@ import java.util.Locale;
 /**
  * The nearest known name to a misspelled one, for the error saying a name isn't known: "Unable to locate variable
  * 'diurnal.isDayy' (did you mean 'diurnal.isDay'?)". From OreLib's older engine (lib/expression's Compiler); the 26.x
- * line's engine doesn't suggest one.
+ * line's engine took it from here (Dynamic Surroundings 5.4.0).
  */
 final class NameSuggestions {
 

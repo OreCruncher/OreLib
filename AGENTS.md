@@ -60,7 +60,7 @@ config fix.
   engine's `Compiler.suggestion`: within a quarter of the name's length in edits, ignoring case, of every name in
   code and the config files' `def.` names): "Unable to locate variable 'diurnal.isDayy' (did you mean
   'diurnal.isDay'?)", and for a call `RpnConverter` names the function ("Unexpected '(': Unable to locate function
-  'math.sqr' (did you mean 'math.sqrt'?)"; 26.x's says only "(undefined function/typo?)"). Not in the 26.x line yet.
+  'math.sqr' (did you mean 'math.sqrt'?)"). The 26.x line took it too (its 2af11906, 5.4.0).
 - `ExecutionContext(name, log, ScriptDialect.CLASSIC)` is what Dynamic Surroundings uses: a blank script is true,
   any result reads as a condition (`ClassicValues.asBoolean`), `compileProblem(script)` compiles one as a config loads
   (reported there, naming where), `failingScripts()` lists those that failed compiling or evaluating (the diagnostics'

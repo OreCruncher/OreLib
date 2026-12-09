@@ -166,7 +166,7 @@ public class FailureTests {
             compile("1 +", 1, 3, "+", "Expected 2 operands, but found 1"),
             compile("(true || false) ||", 1, 17, "||", "Expected 2 operands, but found 1"),
             compile("math.cos(Math.toRadians(45)", 1, 9, "(", "Mismatched parentheses"),
-            // OreLib's: an unknown function is named, with the nearest known name (26.x's: "(undefined function/typo?)")
+            // An unknown function is named, with the nearest known name if one is close (NameSuggestionTests)
             compile("math.DoesNotExist(12 * Math.PI)", 1, 18, "(", "Unexpected '(': Unable to locate function 'math.DoesNotExist'"),
             compile("5 (1)", 1, 3, "(", "Unexpected '(' (undefined function/typo?)"),
             compile("1 + 2)", 1, 6, ")", "Mismatched parenthesis: missing '('"),
