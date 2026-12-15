@@ -39,8 +39,12 @@ import org.junit.jupiter.api.Test;
 import org.orecruncher.lib.ConfigProcessor.Category;
 import org.orecruncher.lib.ConfigProcessor.Comment;
 import org.orecruncher.lib.ConfigProcessor.DefaultValue;
+import org.orecruncher.lib.ConfigProcessor.LangKey;
 import org.orecruncher.lib.ConfigProcessor.MovedFrom;
 import org.orecruncher.lib.ConfigProcessor.Option;
+import org.orecruncher.lib.ConfigProcessor.RangeFloat;
+import org.orecruncher.lib.ConfigProcessor.RangeInt;
+import org.orecruncher.lib.ConfigProcessor.Slider;
 
 import net.minecraftforge.common.config.ConfigCategory;
 import net.minecraftforge.common.config.Configuration;
@@ -337,5 +341,40 @@ public class ConfigProcessorTests {
 		for (final ConfigCategory c : config.getCategory("outer").getChildren())
 			names.add(c.getName());
 		assertEquals(Arrays.asList("zebra", "apple", "mango"), names);
+	}
+
+	public static class Sliders {
+		@Category("hud")
+		public static class hud {
+			@Option("Scale")
+			@LangKey("test.sliders.scale")
+			@RangeFloat(min = 0.5F, max = 4F)
+			@Slider(decimals = 1)
+			public static float scale = 1F;
+
+			@Option("Range")
+			@LangKey("test.sliders.range")
+			@RangeInt(min = 8, max = 32)
+			@Slider
+			public static int range = 16;
+
+			@Option("Offset")
+			@LangKey("test.sliders.offset")
+			@RangeInt(min = 0)
+			public static int offset = 5;
+		}
+	}
+
+	/**
+	 * The config screen shows an option marked Slider as one, finding it by its language key
+	 * (gui/config/ConfigSliderEntry): processing the options notes each
+	 */
+	@Test
+	public void aSliderOptionIsFoundByItsLanguageKey() {
+		ConfigProcessor.process(new Configuration(), Sliders.class);
+		assertEquals(1, ConfigProcessor.sliderOf("test.sliders.scale").decimals());
+		assertEquals(0, ConfigProcessor.sliderOf("test.sliders.range").decimals());
+		assertNull(ConfigProcessor.sliderOf("test.sliders.offset"), "not a slider");
+		assertNull(ConfigProcessor.sliderOf(null));
 	}
 }

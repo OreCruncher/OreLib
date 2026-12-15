@@ -35,7 +35,9 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
@@ -110,6 +112,32 @@ public final class ConfigProcessor {
 	}
 
 	/**
+	 * A number option the config screen shows as a slider over its range ({@link RangeInt} or {@link RangeFloat}),
+	 * rather than a text field ({@code gui/config/ConfigSliderEntry}). Only for options with both ends of a range,
+	 * narrow enough to drag to a value. The option needs a {@link LangKey}: the screen finds it by that.
+	 */
+	@Retention(RetentionPolicy.RUNTIME)
+	@Target({ ElementType.FIELD })
+	public static @interface Slider {
+
+		/**
+		 * Decimal places a fractional option's slider shows and saves; 0 for a whole number option
+		 */
+		int decimals() default 0;
+	}
+
+	// Each slider option's language key, with its annotation, as the options were processed
+	private static final Map<String, Slider> SLIDERS = new ConcurrentHashMap<>();
+
+	/**
+	 * The Slider of the option with this language key, of every options class processed; null if it has none
+	 */
+	@Nullable
+	public static Slider sliderOf(@Nullable final String languageKey) {
+		return languageKey == null ? null : SLIDERS.get(languageKey);
+	}
+
+	/**
 	 * Where an option or a category was before, so a config written then keeps its value. On an option: its old
 	 * name ({@code value}) and category path ({@code category}), either left out where it is the same as now. On a
 	 * category class: the category's old path, for each of its options found there under the same name (an option's
@@ -174,6 +202,9 @@ public final class ConfigProcessor {
 				final String language = field.getAnnotation(LangKey.class) != null
 						? field.getAnnotation(LangKey.class).value()
 						: null;
+				final Slider slider = field.getAnnotation(Slider.class);
+				if (slider != null && language != null)
+					SLIDERS.put(language, slider);
 				final String comment = field.getAnnotation(Comment.class) != null
 						? field.getAnnotation(Comment.class).value()
 						: null;

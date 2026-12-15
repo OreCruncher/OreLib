@@ -28,3 +28,10 @@ config.orelib.logging.enableLogging=Debug Logging
 config.orelib.logging.enableLogging.tooltip=Enables/disables debug logging of the mod
 config.orelib.logging.enableVersionCheck=Online Version Check Result
 config.orelib.logging.enableVersionCheck.tooltip=Enables/disables display of version check information
+
+# Config screen tooltips (gui/config/ConfigTooltip)
+orelib.cfg.tooltip.defaultValue=Default value: %1$s
+orelib.cfg.tooltip.range=Range: %1$s to %2$s
+orelib.cfg.tooltip.minimum=Minimum: %1$s
+orelib.cfg.tooltip.clientRestartRequired=CLIENT restart required
+orelib.cfg.tooltip.worldRestartRequired=WORLD restart required

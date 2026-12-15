@@ -39,6 +39,24 @@ config fix.
   order (HotSpot does; the language doesn't promise it). A property only the file has comes after them. Subcategories too: javac writes nested classes
   last declared first, as the JVM hands them back, so they are taken in reverse (tested, should a compiler differ).
 - `ConfigProcessorTests` covers these, on a `Configuration` made without a file.
+- `@Slider` (3.7.0, `decimals` for a fraction): `process` notes each such option's language key (`sliderOf`), so
+  the config screen shows it as a slider row. Needs a `LangKey` and both ends of a range.
+
+## Config screen (`lib/gui/config`, 3.7.0)
+- Dynamic Surroundings 1.12.2's fold-out config screen, moved here 2026-12-14 so Dynamic Surroundings: HUDs has the
+  same one; screen changes are made here. A mod's screen extends `GuiTreeConfig`, adds its categories with
+  `addCategory` in the order to list them (rows of its own may go between), and returns a `ConfigTooltip.Decorator`
+  for anything of its own on the labels and tooltips (Dynamic Surroundings' conflict marker and lines).
+- `TreeConfigEntries`: the categories as sections that fold open in place (open sections remembered for the game's
+  run), laid out flat so Forge makes every option's row; saving, undo and defaults go through every row, folded or
+  not. Forge's label and tooltip are turned off on each row by reflection (`ListEntryBase`'s `drawLabel`,
+  `isValidValue`, `toolTip`) and drawn by the list in the 26.x line's colors; if Forge's fields can't be reached,
+  its own stay (logged once).
+- `ConfigTooltip`: an option's description, default, range and restart, each in its color (`orelib.cfg.tooltip.*`,
+  `en_us` only); `draw` serves a mod's other screens. `NoDefault` marks a toggle with no default to show.
+- `ConfigSliderEntry`: Forge's slider row, showing and saving a fraction to `decimals` (Forge's shows one and saves
+  the unrounded value). `TooltipDelay` holds a tooltip until the mouse rests (Dynamic Surroundings' copy follows its
+  26.x line's; this one is copied from it).
 
 ## Script engine (`lib/scripting`)
 - Dynamic Surroundings' 26.x line's engine (lexer, reverse Polish, a tree folding constants, typed functions, `def.`
