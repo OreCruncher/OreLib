@@ -27,7 +27,6 @@ package org.orecruncher.lib.gfx.shaders;
 import java.nio.FloatBuffer;
 
 import org.apache.commons.lang3.StringUtils;
-import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.ARBFragmentShader;
 import org.lwjgl.opengl.ARBShaderObjects;
 import org.lwjgl.opengl.ARBVertexShader;
@@ -35,6 +34,7 @@ import org.lwjgl.opengl.GL11;
 import org.orecruncher.lib.Color;
 import org.orecruncher.lib.io.Streams;
 
+import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.OpenGlHelper;
@@ -46,10 +46,16 @@ import net.minecraft.util.math.Vec3i;
 public class ShaderProgram {
 
 	protected final String name;
-	protected int programId = -1;
+	protected int programId = 0;
 	protected boolean isDrawing = false;
 
 	protected int textureIndex = 0;
+
+	// Each uniform's location, looked up once (it was asked of the driver at every set, every frame); -1 where the
+	// shaders declare one the driver left out, as unused
+	private static final int UNKNOWN = Integer.MIN_VALUE;
+	private final Object2IntOpenHashMap<String> uniforms = new Object2IntOpenHashMap<>();
+	private String source = "";
 
 	public ShaderProgram(final String name) {
 		if (StringUtils.isEmpty(name))
@@ -60,32 +66,51 @@ public class ShaderProgram {
 
 	protected void initialize(final String vertexSrc, final String fragmentSrc) throws ShaderException {
 
+		this.uniforms.clear();
+		this.uniforms.defaultReturnValue(UNKNOWN);
+		this.source = vertexSrc + "\n" + fragmentSrc;
+
+		// What fails on the way is deleted, not left in the driver; the shader objects go once linked
 		int vertShader = 0;
 		int fragShader = 0;
+		int program = 0;
+		try {
+			vertShader = createShader(vertexSrc, ARBVertexShader.GL_VERTEX_SHADER_ARB);
+			fragShader = createShader(fragmentSrc, ARBFragmentShader.GL_FRAGMENT_SHADER_ARB);
 
-		vertShader = createShader(vertexSrc, ARBVertexShader.GL_VERTEX_SHADER_ARB);
-		fragShader = createShader(fragmentSrc, ARBFragmentShader.GL_FRAGMENT_SHADER_ARB);
+			if (vertShader == 0 || fragShader == 0)
+				throw new ShaderException(this.name, "Unable to intialize shader!");
 
-		if (vertShader == 0 || fragShader == 0)
-			throw new ShaderException(this.name, "Unable to intialize shader!");
+			program = ARBShaderObjects.glCreateProgramObjectARB();
+			if (program == 0)
+				throw new ShaderException(this.name, "Unable to create the program");
 
-		this.programId = ARBShaderObjects.glCreateProgramObjectARB();
+			ARBShaderObjects.glAttachObjectARB(program, vertShader);
+			ARBShaderObjects.glAttachObjectARB(program, fragShader);
 
-		if (this.programId != 0) {
-			ARBShaderObjects.glAttachObjectARB(this.programId, vertShader);
-			ARBShaderObjects.glAttachObjectARB(this.programId, fragShader);
-
-			ARBShaderObjects.glLinkProgramARB(this.programId);
-			if (ARBShaderObjects.glGetObjectParameteriARB(this.programId,
+			ARBShaderObjects.glLinkProgramARB(program);
+			if (ARBShaderObjects.glGetObjectParameteriARB(program,
 					ARBShaderObjects.GL_OBJECT_LINK_STATUS_ARB) == GL11.GL_FALSE) {
-				throw new ShaderException(this.name, getLogInfo(this.programId));
+				throw new ShaderException(this.name, getLogInfo(program));
 			}
 
-			ARBShaderObjects.glValidateProgramARB(this.programId);
-			if (ARBShaderObjects.glGetObjectParameteriARB(this.programId,
+			ARBShaderObjects.glValidateProgramARB(program);
+			if (ARBShaderObjects.glGetObjectParameteriARB(program,
 					ARBShaderObjects.GL_OBJECT_VALIDATE_STATUS_ARB) == GL11.GL_FALSE) {
-				throw new ShaderException(this.name, getLogInfo(this.programId));
+				throw new ShaderException(this.name, getLogInfo(program));
 			}
+
+			ARBShaderObjects.glDetachObjectARB(program, vertShader);
+			ARBShaderObjects.glDetachObjectARB(program, fragShader);
+			this.programId = program;
+			program = 0;
+		} finally {
+			if (program != 0)
+				ARBShaderObjects.glDeleteObjectARB(program);
+			if (vertShader != 0)
+				ARBShaderObjects.glDeleteObjectARB(vertShader);
+			if (fragShader != 0)
+				ARBShaderObjects.glDeleteObjectARB(fragShader);
 		}
 	}
 
@@ -98,7 +123,7 @@ public class ShaderProgram {
 	}
 
 	public final boolean isValid() {
-		return this.programId != 0;
+		return this.programId > 0;
 	}
 
 	public final void use() throws ShaderException {
@@ -117,6 +142,8 @@ public class ShaderProgram {
 		if (isValid()) {
 			ARBShaderObjects.glUseProgramObjectARB(0);
 			ARBShaderObjects.glDeleteObjectARB(this.programId);
+			this.programId = 0;
+			this.uniforms.clear();
 		}
 	}
 
@@ -129,14 +156,21 @@ public class ShaderProgram {
 			callback.call(this);
 	}
 
+	/**
+	 * The uniform's location, or -1 where the driver left out one the shaders declare (unused, which drivers decide
+	 * differently): setting it does nothing, as GL does with -1. A name the shaders don't declare is an error.
+	 */
 	protected final int getUniform(final String name) throws ShaderException {
 		if (!isValid())
 			throw new ShaderException(this.name, "ShaderProgram is not valid!");
 
-		final int id = ARBShaderObjects.glGetUniformLocationARB(this.programId, name);
-		if (id == -1)
-			throw new ShaderException(this.name, String.format("Unknown uniform '%s'", name));
-
+		int id = this.uniforms.getInt(name);
+		if (id == UNKNOWN) {
+			id = ARBShaderObjects.glGetUniformLocationARB(this.programId, name);
+			if (id == -1 && !ShaderSources.declaresUniform(this.source, name))
+				throw new ShaderException(this.name, String.format("Unknown uniform '%s'", name));
+			this.uniforms.put(name, id);
+		}
 		return id;
 	}
 
@@ -144,29 +178,21 @@ public class ShaderProgram {
 		if (value.length == 0 || value.length > 4)
 			throw new ShaderException(this.name, "Invalid number of elements");
 
+		// The values as they are: a direct buffer was made for each vector, every frame
 		final int id = getUniform(name);
-		if (value.length == 1) {
-			ARBShaderObjects.glUniform1fARB(getUniform(name), value[0]);
-		} else {
-			final FloatBuffer buff = BufferUtils.createFloatBuffer(value.length);
-			for (int i = 0; i < value.length; i++)
-				buff.put(value[i]);
-			buff.flip();
-			switch (value.length) {
-			case 1:
-				ARBShaderObjects.glUniform1ARB(id, buff);
-				break;
-			case 2:
-				ARBShaderObjects.glUniform2ARB(id, buff);
-				break;
-			case 3:
-				ARBShaderObjects.glUniform3ARB(id, buff);
-				break;
-			case 4:
-				ARBShaderObjects.glUniform4ARB(id, buff);
-				break;
-			}
-
+		switch (value.length) {
+		case 1:
+			ARBShaderObjects.glUniform1fARB(id, value[0]);
+			break;
+		case 2:
+			ARBShaderObjects.glUniform2fARB(id, value[0], value[1]);
+			break;
+		case 3:
+			ARBShaderObjects.glUniform3fARB(id, value[0], value[1], value[2]);
+			break;
+		default:
+			ARBShaderObjects.glUniform4fARB(id, value[0], value[1], value[2], value[3]);
+			break;
 		}
 	}
 
@@ -204,6 +230,13 @@ public class ShaderProgram {
 		GlStateManager.setActiveTexture(OpenGlHelper.defaultTexUnit + textureId);
 		GlStateManager.enableTexture2D();
 		Minecraft.getMinecraft().getTextureManager().bindTexture(texture);
+		// The sampler named reads the unit bound: it was never told, so every sampler read unit 0. A name that is no
+		// uniform is passed over, as it was; the unit is left active, as it always was, for callers that count on it
+		if (isValid()) {
+			final int id = ARBShaderObjects.glGetUniformLocationARB(this.programId, name);
+			if (id != -1)
+				ARBShaderObjects.glUniform1iARB(id, textureId);
+		}
 	}
 
 	protected void initialize(final ResourceLocation vertexResource, final ResourceLocation fragmentResource)

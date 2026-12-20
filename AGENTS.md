@@ -132,6 +132,16 @@ config fix.
 - `MinecraftClock` looks its words up as it shows them: read once as the class loaded, a language chosen in game
   wasn't used. `JsonUtils.load` reads UTF-8 (it took the platform's charset, Cp1252 on Windows).
 
+## Shaders (`lib/gfx/shaders`)
+- `ShaderProgram` looks each uniform's location up once and keeps it (it asked the driver at every set, every frame),
+  and sets vectors from their values (a direct buffer was made for each). A uniform the shaders declare but the driver
+  left out (unused: drivers decide differently) is -1 and its sets do nothing, as GL does; a name the source doesn't
+  declare (`ShaderSources.declaresUniform`, comments ignored) is still "Unknown uniform", so a typo shows. Checked
+  2026-12-20 with Dynamic Surroundings' shader benches: no errors, every effect drawn.
+- Initialize deletes what it made when compiling or linking fails, and the shader objects once linked; `isValid()` is
+  false until it succeeds. `set(name, ResourceLocation)` points the sampler named at its unit (it never did), leaving
+  the unit active as before.
+
 ## Client chunk cache (`lib/chunk`)
 - `ClientChunkCache` keeps a vanilla `ChunkCache` around the player (`PassThroughChunkCache`), built again when the
   player leaves its area, the world changes, or a chunk inside it loads or unloads (`ChunkEvent`): respawning nearby
