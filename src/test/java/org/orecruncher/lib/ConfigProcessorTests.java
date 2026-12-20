@@ -377,4 +377,40 @@ public class ConfigProcessorTests {
 		assertNull(ConfigProcessor.sliderOf("test.sliders.offset"), "not a slider");
 		assertNull(ConfigProcessor.sliderOf(null));
 	}
+
+	public static class Floats {
+		@Category("fx")
+		@Comment("Effects")
+		public static class fx {
+			@Option("Strength")
+			@DefaultValue("0.3")
+			@RangeFloat(min = 0, max = 1)
+			@Comment("A fraction")
+			public static float strength = 0.3F;
+		}
+	}
+
+	private static Configuration floats(final Property... saved) {
+		final Configuration config = new Configuration();
+		for (final Property p : saved)
+			config.getCategory("fx").put(p.getName(), p);
+		ConfigProcessor.process(config, Floats.class);
+		return config;
+	}
+
+	@Test
+	public void aFloatIsSavedAsAFloatsText() {
+		final Property prop = floats().getCategory("fx").get("Strength");
+		assertEquals("0.3", prop.getString(), "as a double, 0.3F was 0.30000001192092896");
+		assertEquals("0.3", prop.getDefault());
+		assertEquals(0.3F, Floats.fx.strength);
+	}
+
+	@Test
+	public void aFloatWrittenAtDoublePrecisionIsSavedShort() {
+		final Property prop = floats(new Property("Strength", "0.6000000238418579", Property.Type.DOUBLE))
+				.getCategory("fx").get("Strength");
+		assertEquals(0.6F, Floats.fx.strength);
+		assertEquals("0.6", prop.getString());
+	}
 }

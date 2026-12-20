@@ -142,8 +142,18 @@ public final class ScriptEngine implements IConfigureDefinition {
      * @throws ScriptException if the script can't be read
      */
     public static Set<String> definitionsUsed(String script) {
+        return definitionsUsed(script, ScriptDialect.MODERN);
+    }
+
+    /**
+     * The config definition names ({@code def.}...) a script in this dialect uses, in the order it uses them first:
+     * read as the modern dialect, a classic script's {@code =} and {@code %} were errors, and its function was left out
+     *
+     * @throws ScriptException if the script can't be read
+     */
+    public static Set<String> definitionsUsed(String script, ScriptDialect dialect) {
         var names = new LinkedHashSet<String>();
-        for (var token : new Lexer(script).getTokens())
+        for (var token : new Lexer(script, dialect).getTokens())
             if (token.type() == TokenType.IDENTIFIER && Environment.isDefName(token.lexeme()))
                 names.add(token.lexeme());
         return names;

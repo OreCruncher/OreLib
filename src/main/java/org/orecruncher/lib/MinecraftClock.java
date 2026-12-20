@@ -32,14 +32,8 @@ import net.minecraft.world.World;
 
 public class MinecraftClock {
 
-	private static final String AM = Localization.format("orelib.format.AM");
-	private static final String PM = Localization.format("orelib.format.PM");
-	private static final String NO_SKY = Localization.format("orelib.format.NoSky");
-	private static final String SUNRISE = Localization.format("orelib.format.Sunrise");
-	private static final String SUNSET = Localization.format("orelib.format.Sunset");
-	private static final String DAYTIME = Localization.format("orelib.format.Daytime");
-	private static final String NIGHTTIME = Localization.format("orelib.format.Nighttime");
-	private static final String TIME_FORMAT = Localization.loadString("orelib.format.TimeOfDay");
+	// The words are looked up as they are shown: read once as the class loaded, a language chosen in game wasn't
+	// used, and a class loaded before the translations were set up failed to load at all
 
 	protected int day;
 	protected int hour;
@@ -95,22 +89,23 @@ public class MinecraftClock {
 	public String getTimeOfDay() {
 		switch (this.cycle) {
 		case NO_SKY:
-			return MinecraftClock.NO_SKY;
+			return Localization.format("orelib.format.NoSky");
 		case SUNRISE:
-			return MinecraftClock.SUNRISE;
+			return Localization.format("orelib.format.Sunrise");
 		case SUNSET:
-			return MinecraftClock.SUNSET;
+			return Localization.format("orelib.format.Sunset");
 		case DAYTIME:
-			return MinecraftClock.DAYTIME;
+			return Localization.format("orelib.format.Daytime");
 		default:
-			return MinecraftClock.NIGHTTIME;
+			return Localization.format("orelib.format.Nighttime");
 		}
 	}
 
 	public String getFormattedTime() {
 		// 12-hour clock: hour 0 (midnight) and 12 (noon) both show as 12
 		final int hour12 = this.hour % 12 == 0 ? 12 : this.hour % 12;
-		return String.format(TIME_FORMAT, this.day, hour12, this.minute, this.isAM ? AM : PM);
+		final String amPm = Localization.format(this.isAM ? "orelib.format.AM" : "orelib.format.PM");
+		return String.format(Localization.loadString("orelib.format.TimeOfDay"), this.day, hour12, this.minute, amPm);
 	}
 
 	@Override

@@ -34,6 +34,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.orecruncher.lib.scripting.ScriptDefinitions.Definition;
 import org.orecruncher.lib.scripting.ScriptDefinitions.Section;
+import org.orecruncher.lib.scripting.engine.ScriptDialect;
 import org.orecruncher.lib.scripting.engine.ScriptEngine;
 import org.orecruncher.lib.scripting.engine.ScriptException;
 import org.orecruncher.lib.scripting.engine.expression.Literal;
@@ -139,6 +140,17 @@ public class ScriptDefinitionsTests {
         var compiled = engine.compile("def.more() * 10");
         assertInstanceOf(Literal.class, compiled, "constant all the way down");
         assertEquals(50D, compiled.eval());
+    }
+
+    @Test
+    void aClassicFunctionIsReadInTheClassicDialect() {
+        // Its def. names were read as the modern dialect, where = and % are errors: the function was left out
+        var engine = new ScriptEngine(ScriptDialect.CLASSIC);
+        definitions(constant("X", 2D), condition("isTwo", "def.X = 2"), condition("odd", "def.X % 2 <> 0"))
+                .defineIn(engine, Section.CONDITIONS, this.problems::add);
+        assertEquals(Collections.emptyList(), this.problems);
+        assertEquals(true, engine.compile("def.isTwo").eval());
+        assertEquals(false, engine.compile("def.odd()").eval());
     }
 
     @Test

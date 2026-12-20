@@ -101,4 +101,36 @@ public class LibFixesTests {
 				distinct++;
 		assertTrue(distinct > 200, "only " + distinct + " distinct values in byte 4 of each 8");
 	}
+
+	public static final class Shield {
+		static int calls;
+
+		static Boolean shouldRain(final int x) {
+			calls++;
+			if (x < 0)
+				throw new IllegalStateException("a mod's method failing");
+			return x == 0 ? null : x > 1;
+		}
+	}
+
+	@Test
+	public void aReflectedMethodThatThrowsGivesTheFallback() {
+		final ReflectedMethod<Boolean> shouldRain = new ReflectedMethod<>(Shield.class, "shouldRain", null, int.class);
+		assertTrue(shouldRain.isAvailable());
+		assertEquals(Boolean.TRUE, shouldRain.invokeOr(Boolean.FALSE, null, 2));
+		assertEquals(Boolean.FALSE, shouldRain.invokeOr(Boolean.TRUE, null, 1));
+		// A throw or a null: the fallback, not a null for the caller to unbox
+		assertEquals(Boolean.TRUE, shouldRain.invokeOr(Boolean.TRUE, null, -1));
+		assertEquals(Boolean.TRUE, shouldRain.invokeOr(Boolean.TRUE, null, -1));
+		assertEquals(Boolean.TRUE, shouldRain.invokeOr(Boolean.TRUE, null, 0));
+		assertNull(shouldRain.invoke(null, -1));
+	}
+
+	@Test
+	public void aReflectedMethodNotThereGivesTheFallback() {
+		final ReflectedMethod<Boolean> missing = new ReflectedMethod<>("no.such.Mod", "shouldRain", null, int.class);
+		assertTrue(!missing.isAvailable());
+		assertEquals(Boolean.TRUE, missing.invokeOr(Boolean.TRUE, null, 1));
+		assertNull(missing.invoke(null, 1));
+	}
 }

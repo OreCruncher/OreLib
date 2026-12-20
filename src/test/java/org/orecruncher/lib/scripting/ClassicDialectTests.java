@@ -26,6 +26,7 @@ package org.orecruncher.lib.scripting;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 import org.orecruncher.lib.scripting.engine.ScriptDialect;
@@ -75,6 +76,19 @@ public class ClassicDialectTests {
         // math.sin is the 26.x line's, in radians; SIN the older one's, in degrees
         assertEquals(1D, (Double) eval(engine, "math.sin(math.pi / 2)"), 1e-9);
         assertEquals(1D, (Double) eval(engine, "SIN(90)"), 1e-3);
+    }
+
+    @Test
+    public void textThatIsNotANumberFailsTheCallByName() {
+        var engine = ScriptCompatibilityTests.engine();
+        // Folded as the script compiles, its argument constant
+        var folded = assertThrows(ScriptException.class, () -> engine.compile("ABS('q')"));
+        assertTrue(folded.getMessage().contains("ABS: argument 1 is not a number"), folded.getMessage());
+        var clamp = assertThrows(ScriptException.class, () -> engine.compile("CLAMP(1, 'a', 2)"));
+        assertTrue(clamp.getMessage().contains("CLAMP: argument 2 is not a number"), clamp.getMessage());
+        // As it runs, its argument the game's
+        var running = assertThrows(ScriptException.class, () -> engine.compile("SQRT(dim.name)").eval());
+        assertTrue(running.getMessage().contains("SQRT: argument 1 is not a number"), running.getMessage());
     }
 
     @Test

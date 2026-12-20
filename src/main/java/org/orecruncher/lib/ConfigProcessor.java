@@ -254,11 +254,13 @@ public final class ConfigProcessor {
 								: Float.valueOf(defaultValue);
 						if (prop == null || (prop != null && prop.getType() != Property.Type.DOUBLE)) {
 							cat.remove(property);
-							prop = new Property(property, Double.toString(dv), Property.Type.DOUBLE);
+							prop = new Property(property, Float.toString(dv), Property.Type.DOUBLE);
 							cat.put(property, prop);
 						}
 						field.set(parameters, config.getFloat(property, category, dv, minFloat, maxFloat, comment));
-						prop.setValue(field.getFloat(parameters));
+						// As a float's text: Property has no float setValue, and as a double 0.3F was written
+						// 0.30000001192092896, which the config screen's sliders took for a change
+						prop.setValue(Float.toString(field.getFloat(parameters)));
 					} else if (field.getType().isEnum()) {
 						processEnum(config, cat, category, property, field, parameters, defaultValue, comment);
 					} else if (fieldValue instanceof String) {

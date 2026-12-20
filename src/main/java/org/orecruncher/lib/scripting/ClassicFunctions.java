@@ -95,8 +95,8 @@ public final class ClassicFunctions {
         config.function("CLAMP")
                 .param(ArgType.ANY).param(ArgType.ANY).param(ArgType.ANY)
                 .pure()
-                .handler(args -> ClassicValues.number(MathStuff.clamp(ClassicValues.asNumber(args.value(0)),
-                        ClassicValues.asNumber(args.value(1)), ClassicValues.asNumber(args.value(2)))));
+                .handler(args -> ClassicValues.number(MathStuff.clamp(number(args, 0, "CLAMP"),
+                        number(args, 1, "CLAMP"), number(args, 2, "CLAMP"))));
         // A new value each time: not pure
         config.function("RANDOM")
                 .handler(args -> ClassicValues.number(XorShiftRandom.current().nextFloat()));
@@ -110,7 +110,18 @@ public final class ClassicFunctions {
         config.function(name)
                 .param(ArgType.ANY)
                 .pure()
-                .handler(args -> ClassicValues.number(operator.apply(ClassicValues.asNumber(args.value(0)))));
+                .handler(args -> ClassicValues.number(operator.apply(number(args, 0, name))));
+    }
+
+    // An argument as a number; text that isn't one fails the call, at the call (a bare NumberFormatException,
+    // saying only "For input string", reached the log with no function or place)
+    private static float number(ScriptArguments args, int index, String name) {
+        try {
+            return ClassicValues.asNumber(args.value(index));
+        } catch (NumberFormatException e) {
+            ScriptException.throwException(String.format("%s: argument %d is not a number", name, index + 1));
+            return 0F;
+        }
     }
 
     // The greatest (direction 1) or least (-1) of the arguments, by the older engine's comparison, as given

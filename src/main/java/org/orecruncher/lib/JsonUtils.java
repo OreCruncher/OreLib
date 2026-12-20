@@ -26,6 +26,7 @@ package org.orecruncher.lib;
 
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -61,7 +62,7 @@ public final class JsonUtils {
 
 	@Nullable
 	public static <T> T load(@Nonnull final InputStream stream, @Nonnull final Class<T> clazz) throws Exception {
-		try (final InputStreamReader reader = new InputStreamReader(stream)) {
+		try (final InputStreamReader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
 			return new Gson().fromJson(reader, clazz);
 		} catch (final Throwable t) {
 			LibLog.log().error("Unable to process Json from stream", t);

@@ -184,7 +184,7 @@ public final class ScriptDefinitions {
             if (definition.section() == Section.CONSTANT)
                 continue;
             try {
-                var used = ScriptEngine.definitionsUsed((String) definition.value());
+                var used = ScriptEngine.definitionsUsed((String) definition.value(), live.dialect());
                 for (var name : used) {
                     if (available.containsKey(name))
                         continue;

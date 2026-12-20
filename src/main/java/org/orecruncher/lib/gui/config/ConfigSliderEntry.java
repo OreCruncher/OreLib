@@ -47,7 +47,7 @@ import net.minecraftforge.fml.relauncher.SideOnly;
  * {@link ConfigProcessor} notes each slider option's as it reads them.
  */
 @SideOnly(Side.CLIENT)
-public class ConfigSliderEntry extends GuiConfigEntries.NumberSliderEntry {
+public class ConfigSliderEntry extends GuiConfigEntries.NumberSliderEntry implements GuiSlider.ISlider {
 
 	private final int decimals;
 
@@ -57,9 +57,17 @@ public class ConfigSliderEntry extends GuiConfigEntries.NumberSliderEntry {
 		final Slider slider = ConfigProcessor.sliderOf(configElement.getLanguageKey());
 		this.decimals = slider == null ? 0 : slider.decimals();
 		if (!this.isInteger()) {
-			slider().precision = this.decimals;
+			// Told of each move (drag, click, reset, undo), so the text is the value as it will be saved
+			slider().parent = this;
 			slider().updateSlider();
 		}
+	}
+
+	@Override
+	public void onChangeSliderValue(@Nonnull final GuiSlider slider) {
+		if (slider.drawString)
+			slider.displayString = slider.dispString + SliderValues.text(slider.getValue(), this.decimals)
+					+ slider.suffix;
 	}
 
 	/**
@@ -82,15 +90,22 @@ public class ConfigSliderEntry extends GuiConfigEntries.NumberSliderEntry {
 	 * The slider's value as shown, to its decimal places
 	 */
 	private double rounded() {
-		final double scale = Math.pow(10, this.decimals);
-		return Math.round(slider().getValue() * scale) / scale;
+		return SliderValues.round(slider().getValue(), this.decimals);
+	}
+
+	@Override
+	public boolean isDefault() {
+		if (this.isInteger())
+			return super.isDefault();
+		return SliderValues.same(slider().getValue(), Double.parseDouble(String.valueOf(this.configElement.getDefault())),
+				this.decimals);
 	}
 
 	@Override
 	public boolean isChanged() {
 		if (this.isInteger())
 			return super.isChanged();
-		return this.rounded() != Double.parseDouble(String.valueOf(this.configElement.get()));
+		return !SliderValues.same(slider().getValue(), this.beforeValue, this.decimals);
 	}
 
 	@Override

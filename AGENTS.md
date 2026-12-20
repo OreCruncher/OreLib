@@ -23,6 +23,9 @@ config fix.
 ## Config processor (`lib/ConfigProcessor`)
 - Builds a Forge `Configuration` from a class of annotated static fields (`@Category` classes nested for categories
   and subcategories, `@Option` fields). Types: boolean, int, float, String, String[], and enums (3.7.0).
+- A float is saved as a float's text (`0.3`): Forge's `Property` has no float `setValue`, and through the double one
+  0.3F was written `0.30000001192092896` (since 2018), which the slider rows took for a change. A file written so
+  reads back the same and is saved short.
 - An enum is saved as text: the constant's name in lower case, read ignoring case, with the names as the property's
   valid values (Forge's config screen cycles through them). `@DefaultValue` names the default (or gives its ordinal),
   else the field's own value. A number saved by an int option of ordinals is read as the ordinal and rewritten as the
@@ -55,7 +58,9 @@ config fix.
 - `ConfigTooltip`: an option's description, default, range and restart, each in its color (`orelib.cfg.tooltip.*`,
   `en_us` only); `draw` serves a mod's other screens. `NoDefault` marks a toggle with no default to show.
 - `ConfigSliderEntry`: Forge's slider row, showing and saving a fraction to `decimals` (Forge's shows one and saves
-  the unrounded value). `TooltipDelay` holds a tooltip until the mouse rests (Dynamic Surroundings' copy follows its
+  the unrounded value). Its text is the value it saves, rounded (`SliderValues`; Forge's cut the digits off, so half
+  the positions saved a step above what showed), and changed and default compare rounded values: a value with more
+  places than it shows (0.333 by hand) isn't a change until the slider moves, and a drag onto the default is it. `TooltipDelay` holds a tooltip until the mouse rests (Dynamic Surroundings' copy follows its
   26.x line's; this one is copied from it).
 
 ## Script engine (`lib/scripting`)
@@ -84,6 +89,9 @@ config fix.
   (reported there, naming where), `failingScripts()` lists those that failed compiling or evaluating (the diagnostics'
   "BAD SCRIPT" lines), `evalAsString` gives a diagnostics line, `names()` every name defined in code. A failed
   evaluation is tried again the next time, and logged once until the definitions change (`ClassicContextTests`).
+- A `def.` function is read in its engine's dialect for the names it uses (`ScriptEngine.definitionsUsed(script,
+  dialect)`): read as the modern one, a classic function with `=` or `%` was an error and left out. A classic function
+  given text that isn't a number (`ABS('q')`) fails naming itself and the argument, at the call.
 
 ## Expression engine (`lib/expression`)
 - Dynamic Surroundings' condition scripts run through `ExpressionCache`. A variant that reads a live value
@@ -116,6 +124,13 @@ config fix.
 - Trying a build in Dynamic Surroundings before it is on CurseForge: in that repository,
   `./gradlew runClient -Porelib_jar=C:/repos/OreLib/build/libs/orelib-forge-1.12.2-<version>.jar`
   (`runObfClient` doesn't copy a local jar into its mods folder).
+
+## Reflection (`ReflectedField`, `ReflectedMethod`)
+- `ReflectedMethod.invokeOr(fallback, ...)` gives the fallback where the method isn't there, throws or returns
+  `null`, logging the first failure only (Dynamic Surroundings' Random Things rain shield, called for each column
+  each frame, unboxed the `null` a throw gave). `invoke` is `invokeOr(null, ...)`.
+- `MinecraftClock` looks its words up as it shows them: read once as the class loaded, a language chosen in game
+  wasn't used. `JsonUtils.load` reads UTF-8 (it took the platform's charset, Cp1252 on Windows).
 
 ## Client chunk cache (`lib/chunk`)
 - `ClientChunkCache` keeps a vanilla `ChunkCache` around the player (`PassThroughChunkCache`), built again when the
