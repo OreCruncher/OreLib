@@ -17,6 +17,9 @@ config fix.
   GitHub). A release adds its version under `1.12.2` and moves the promos; `VersionJsonTests` fails a build whose
   version isn't listed, or that Forge's Gson can't read. 3.6.0.1 was released from the `1.12.2` branch, with only
   this file's update on `master`, so a branch from `1.12.2` carries those two commits into its pull request.
+- `VersionChecker.doCheck` (OreLib's own update line, and Dynamic Surroundings' and its HUDs') tells only the player who
+  runs the server (`runsTheServer`: the host in single player or LAN, an operator on a dedicated server); Forge checks
+  for updates on a dedicated server too, and every player joining was told.
 - Tests: `./gradlew test` (JUnit 5, `src/test`), plain unit tests with no game running; code that needs the game's
   translations (`Localization`, so `MinecraftClock`) can't be loaded there.
 
