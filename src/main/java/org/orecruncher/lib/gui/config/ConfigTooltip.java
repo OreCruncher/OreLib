@@ -25,10 +25,12 @@
 package org.orecruncher.lib.gui.config;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Pattern;
 
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 
 import org.apache.commons.lang3.StringUtils;
 
@@ -202,22 +204,40 @@ public final class ConfigTooltip {
 		return String.valueOf(value);
 	}
 
+	@Nullable
 	private static String rangeText(@Nonnull final IConfigElement element) {
-		if (element.getType() == ConfigGuiType.INTEGER) {
-			final int min = Integer.parseInt(String.valueOf(element.getMinValue()));
-			final int max = Integer.parseInt(String.valueOf(element.getMaxValue()));
-			if (max != Integer.MAX_VALUE)
-				return I18n.format(KEY + "range", min, max);
-			return min != Integer.MIN_VALUE ? I18n.format(KEY + "minimum", min) : null;
-		}
-		if (element.getType() == ConfigGuiType.DOUBLE) {
-			final double min = Double.parseDouble(String.valueOf(element.getMinValue()));
-			final double max = Double.parseDouble(String.valueOf(element.getMaxValue()));
-			if (max != Double.MAX_VALUE)
-				return I18n.format(KEY + "range", number(Double.toString(min)), number(Double.toString(max)));
-			return min != -Double.MAX_VALUE ? I18n.format(KEY + "minimum", number(Double.toString(min))) : null;
-		}
-		return null;
+		final String[] range = range(element.getType(), element.getMinValue(), element.getMaxValue());
+		return range == null ? null : I18n.format(KEY + range[0], (Object[]) Arrays.copyOfRange(range, 1, range.length));
+	}
+
+	/**
+	 * The range line's language key (under {@code orelib.cfg.tooltip.}) and its numbers: {@code range} with both ends
+	 * set, {@code minimum} or {@code maximum} with one, null with neither or for an option that isn't a number. An int
+	 * end is unset at Integer's limit; a decimal one at a float's or past it: a float option without a range is
+	 * -Float.MAX_VALUE to Float.MAX_VALUE (ConfigProcessor), which as Forge's double isn't Double's limit, so it showed
+	 * "Range: -3.4028234663852886E38 to 3.4028234663852886E38".
+	 */
+	@Nullable
+	static String[] range(@Nonnull final ConfigGuiType type, @Nonnull final Object minValue,
+			@Nonnull final Object maxValue) {
+		final String min, max;
+		if (type == ConfigGuiType.INTEGER) {
+			final int lo = Integer.parseInt(String.valueOf(minValue));
+			final int hi = Integer.parseInt(String.valueOf(maxValue));
+			min = lo == Integer.MIN_VALUE ? null : Integer.toString(lo);
+			max = hi == Integer.MAX_VALUE ? null : Integer.toString(hi);
+		} else if (type == ConfigGuiType.DOUBLE) {
+			final double lo = Double.parseDouble(String.valueOf(minValue));
+			final double hi = Double.parseDouble(String.valueOf(maxValue));
+			min = lo <= -Float.MAX_VALUE ? null : number(Double.toString(lo));
+			max = hi >= Float.MAX_VALUE ? null : number(Double.toString(hi));
+		} else
+			return null;
+		if (min != null && max != null)
+			return new String[] { "range", min, max };
+		if (min != null)
+			return new String[] { "minimum", min };
+		return max != null ? new String[] { "maximum", max } : null;
 	}
 
 	// 16.0 as 16, as the 26.x line writes a number

@@ -60,7 +60,9 @@ config fix.
   `isValidValue`, `toolTip`) and drawn by the list in the 26.x line's colors; if Forge's fields can't be reached,
   its own stay (logged once).
 - `ConfigTooltip`: an option's description, default, range and restart, each in its color (`orelib.cfg.tooltip.*`,
-  `en_us` only); `draw` serves a mod's other screens. `NoDefault` marks a toggle with no default to show.
+  `en_us` only); `draw` serves a mod's other screens. `NoDefault` marks a toggle with no default to show. The range
+  line (`range`, `ConfigTooltipRangeTests`) leaves out an end that isn't set: "Range", "Minimum", "Maximum" or none,
+  as 26.x's; a float option's unset end is a float's limit, not Double's (it showed as +-3.4028234663852886E38).
 - `ConfigSliderEntry`: Forge's slider row, showing and saving a fraction to `decimals` (Forge's shows one and saves
   the unrounded value). Its text is the value it saves, rounded (`SliderValues`; Forge's cut the digits off, so half
   the positions saved a step above what showed), and changed and default compare rounded values: a value with more
