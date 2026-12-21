@@ -27,6 +27,7 @@ package org.orecruncher.lib;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.IllegalFormatException;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
@@ -52,6 +53,7 @@ public class Translations {
 	 */
 	public static final String DEFAULT_LANGUAGE = "en_us";
 
+	// RLCraft's RLMixins shadows and assigns this field (a required mixin): keep its name and type, not static or final
 	private Map<String, String> lookup = new Object2ObjectOpenHashMap<>();
 
 	protected void merge(@Nonnull final InputStream stream) throws IOException {
@@ -102,7 +104,14 @@ public class Translations {
 	@Nonnull
 	public String format(@Nonnull final String translateKey, @Nullable final Object... parameters) {
 		final String xlated = this.lookup.get(translateKey);
-		return xlated == null ? translateKey : String.format(xlated, parameters);
+		if (xlated == null)
+			return translateKey;
+		try {
+			return String.format(xlated, parameters);
+		} catch (final IllegalFormatException ex) {
+			// As vanilla's I18n answers: a stray % in a language file threw (on a server, where this is the lookup)
+			return "Format error: " + xlated;
+		}
 	}
 
 	@Nonnull

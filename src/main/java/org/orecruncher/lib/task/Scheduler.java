@@ -60,9 +60,22 @@ public final class Scheduler {
 	 * @return ListenableFuture<> if submitted, null if not
 	 */
 	public static ListenableFuture<Object> schedule(@Nonnull final Side side, @Nonnull final Runnable task) {
-		final IThreadListener tl = side == Side.SERVER ? FMLCommonHandler.instance().getMinecraftServerInstance()
-				: Minecraft.getMinecraft();
+		final IThreadListener tl;
+		if (side == Side.SERVER)
+			tl = FMLCommonHandler.instance().getMinecraftServerInstance();
+		else if (FMLCommonHandler.instance().getSide() == Side.CLIENT)
+			tl = Client.listener();
+		else
+			// No client on a dedicated server: Minecraft isn't there to load, and asking for it threw
+			tl = null;
 		return tl == null ? null : tl.addScheduledTask(task);
+	}
+
+	// Names the client's class only where there is one
+	private static final class Client {
+		static IThreadListener listener() {
+			return Minecraft.getMinecraft();
+		}
 	}
 
 	/**

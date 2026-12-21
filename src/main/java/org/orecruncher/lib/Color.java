@@ -51,8 +51,35 @@ public class Color {
 			super(red, green, blue);
 		}
 
+		// Every method that changes the color refuses: add, blend and the three-factor scale did change the shared
+		// constants (Color.RED) for every caller after
 		@Override
 		public Color scale(final float scaleFactor) {
+			throw new UnsupportedOperationException();
+		}
+
+		@Override
+		public Color scale(final float scaleRed, final float scaleGreen, final float scaleBlue) {
+			throw new UnsupportedOperationException();
+		}
+
+		@Override
+		public Color add(@Nonnull final Color color) {
+			throw new UnsupportedOperationException();
+		}
+
+		@Override
+		public Color add(final float red, final float green, final float blue) {
+			throw new UnsupportedOperationException();
+		}
+
+		@Override
+		public Color blend(@Nonnull final Color color, final float factor) {
+			throw new UnsupportedOperationException();
+		}
+
+		@Override
+		public Color mix(@Nonnull final Color color) {
 			throw new UnsupportedOperationException();
 		}
 

@@ -3,10 +3,11 @@
 	"1.12.2": {
 		"3.6.0.0": "See https://github.com/OreCruncher/OreLib/blob/master/CHANGELOG.md",
 		"3.6.0.1": "See https://github.com/OreCruncher/OreLib/blob/master/CHANGELOG.md",
-		"3.6.0.2": "See https://github.com/OreCruncher/OreLib/blob/master/CHANGELOG.md"
+		"3.6.0.2": "See https://github.com/OreCruncher/OreLib/blob/master/CHANGELOG.md",
+		"3.7.0": "See https://github.com/OreCruncher/OreLib/blob/master/CHANGELOG.md"
 	},
 	"promos": {
-		"1.12.2-latest": "3.6.0.2",
+		"1.12.2-latest": "3.7.0",
 		"1.12.2-recommended": "3.6.0.1"
 	}
 }

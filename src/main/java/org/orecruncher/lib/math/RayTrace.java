@@ -280,6 +280,10 @@ public final class RayTrace {
 								return raytraceresult1;
 							}
 						} else {
+							// Known, left as is (review 2026-12-20): this miss keeps the mutable blockpos, which the
+							// loop goes on moving, so a miss returned (returnLastUncollidableBlock) names the block the
+							// walk stopped on, not this one. Nothing reads it today (DS's swing effect checks only for
+							// a block hit); a caller that needs the miss's block: blockpos.toImmutable() here.
 							raytraceresult2 = new RayTraceResult(RayTraceResult.Type.MISS, eyePosition, enumfacing, blockpos);
 						}
 					}

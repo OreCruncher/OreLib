@@ -220,6 +220,10 @@ public class MathStuff {
 		return value < i ? i - 1 : i;
 	}
 
+	/**
+	 * A fast approximation of the natural log, exact below 0.03 and off by up to a few percent above it: not for
+	 * statistics (XorShiftRandom's Gaussians used it, which skewed their tails)
+	 */
 	public static double log(final double value) {
 		return value < 0.03D ? Math.log(value) : 6 * (value - 1) / (value + 1 + 4 * (Math.sqrt(value)));
 	}

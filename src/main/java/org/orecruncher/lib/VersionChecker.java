@@ -28,6 +28,7 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.text.ITextComponent;
 import net.minecraftforge.common.ForgeVersion;
 import net.minecraftforge.common.ForgeVersion.CheckResult;
@@ -84,10 +85,27 @@ public final class VersionChecker {
 		doCheck(event, modId, modId + ".msg.NewVersion");
 	}
 
+	/**
+	 * The line goes only to whoever can act on it: the host in single player or LAN, operators on a dedicated server.
+	 * Every player joining a server was told the server's mod had an update.
+	 */
 	public static void doCheck(@Nonnull final PlayerLoggedInEvent event, @Nonnull String modId,
 			@Nonnull String msgId) {
-		if (event.player instanceof EntityPlayer) {
+		if (event.player instanceof EntityPlayer && runsTheServer(event.player)) {
 			new VersionChecker(modId, msgId).playerLogin(event);
 		}
+	}
+
+	/**
+	 * Whether the player runs the server they are on: its host (single player, LAN) or, on a dedicated server, an
+	 * operator
+	 */
+	public static boolean runsTheServer(@Nonnull final EntityPlayer player) {
+		final MinecraftServer server = player.getServer();
+		if (server == null)
+			return false;
+		if (!server.isDedicatedServer())
+			return player.getName().equals(server.getServerOwner());
+		return server.getPlayerList().canSendCommands(player.getGameProfile());
 	}
 }

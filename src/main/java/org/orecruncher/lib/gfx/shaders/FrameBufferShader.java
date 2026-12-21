@@ -96,8 +96,9 @@ public class FrameBufferShader {
 		final float renderHeight = this.blit.framebufferHeight;
 		final float renderWidth = this.blit.framebufferWidth;
 
-		// Backup attributes
-		GL11.glPushAttrib(GL11.GL_MATRIX_MODE | GL11.GL_VIEWPORT_BIT | GL11.GL_TRANSFORM_BIT);
+		// Backup attributes: the viewport and the matrix mode (GL_MATRIX_MODE, an enum, not a bit, pushed fog and
+		// depth too, restored past GlStateManager's cache)
+		GL11.glPushAttrib(GL11.GL_VIEWPORT_BIT | GL11.GL_TRANSFORM_BIT);
 
 		final int prevShaderProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
 		GL11.glGetFloat(GL11.GL_COLOR_CLEAR_VALUE, CLEAR_COLOR_BUFFER);
@@ -117,46 +118,51 @@ public class FrameBufferShader {
 		GlStateManager.loadIdentity();
 		GlStateManager.translate(0.0F, 0.0F, -2000.0F);
 
-		// Render the effect using the shader
-		this.shader.use(this.callback);
+		// Everything pushed is popped and the game's framebuffer and program bound again whatever happens: a shader
+		// that threw (ShaderException) left the matrices pushed and its own framebuffer bound for the game's drawing
+		try {
+			// Render the effect using the shader
+			this.shader.use(this.callback);
 
-		GlStateManager.enableTexture2D();
-		GlStateManager.glBegin(GL11.GL_TRIANGLES);
-		GlStateManager.glTexCoord2f(0, 0);
-		GlStateManager.glVertex3f(0, 0, 0);
-		GlStateManager.glTexCoord2f(0, 1);
-		GlStateManager.glVertex3f(0, renderHeight, 0);
-		GlStateManager.glTexCoord2f(1, 1);
-		GlStateManager.glVertex3f(renderWidth, renderHeight, 0);
-		GlStateManager.glTexCoord2f(1, 1);
-		GlStateManager.glVertex3f(renderWidth, renderHeight, 0);
-		GlStateManager.glTexCoord2f(1, 0);
-		GlStateManager.glVertex3f(renderWidth, 0, 0);
-		GlStateManager.glTexCoord2f(0, 0);
-		GlStateManager.glVertex3f(0, 0, 0);
-		GlStateManager.glEnd();
+			GlStateManager.enableTexture2D();
+			GlStateManager.glBegin(GL11.GL_TRIANGLES);
+			GlStateManager.glTexCoord2f(0, 0);
+			GlStateManager.glVertex3f(0, 0, 0);
+			GlStateManager.glTexCoord2f(0, 1);
+			GlStateManager.glVertex3f(0, renderHeight, 0);
+			GlStateManager.glTexCoord2f(1, 1);
+			GlStateManager.glVertex3f(renderWidth, renderHeight, 0);
+			GlStateManager.glTexCoord2f(1, 1);
+			GlStateManager.glVertex3f(renderWidth, renderHeight, 0);
+			GlStateManager.glTexCoord2f(1, 0);
+			GlStateManager.glVertex3f(renderWidth, 0, 0);
+			GlStateManager.glTexCoord2f(0, 0);
+			GlStateManager.glVertex3f(0, 0, 0);
+			GlStateManager.glEnd();
+		} finally {
+			this.shader.unUse();
 
-		this.shader.unUse();
+			// Bind previous shader
+			OpenGlHelper.glUseProgram(prevShaderProgram);
 
-		// Bind previous shader
-		OpenGlHelper.glUseProgram(prevShaderProgram);
+			// Restore matrices
+			GlStateManager.matrixMode(GL11.GL_MODELVIEW);
+			GlStateManager.popMatrix();
+			GlStateManager.matrixMode(GL11.GL_PROJECTION);
+			GlStateManager.popMatrix();
 
-		// Restore matrices
-		GlStateManager.matrixMode(GL11.GL_MODELVIEW);
-		GlStateManager.popMatrix();
-		GlStateManager.matrixMode(GL11.GL_PROJECTION);
-		GlStateManager.popMatrix();
+			// Restore attributes
+			GlStateManager.popAttrib();
+			GlStateManager.clearColor(CLEAR_COLOR_BUFFER.get(0), CLEAR_COLOR_BUFFER.get(1), CLEAR_COLOR_BUFFER.get(2),
+					CLEAR_COLOR_BUFFER.get(3));
 
-		// Restore attributes
-		GlStateManager.popAttrib();
-		GlStateManager.clearColor(CLEAR_COLOR_BUFFER.get(0), CLEAR_COLOR_BUFFER.get(1), CLEAR_COLOR_BUFFER.get(2),
-				CLEAR_COLOR_BUFFER.get(3));
+			// Restore matrices
+			GlStateManager.popMatrix();
 
-		// Restore matrices
-		GlStateManager.popMatrix();
-
-		// Bind back the MC framebuffer
-		mcFrameBuffer.bindFramebuffer(true);
+			// Bind back the MC framebuffer
+			if (mcFrameBuffer != null)
+				mcFrameBuffer.bindFramebuffer(true);
+		}
 	}
 
 }

@@ -24,6 +24,7 @@
 package org.orecruncher.lib;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 
 import javax.annotation.Nonnull;
@@ -54,6 +55,7 @@ public class ReflectedMethod<R> {
 	protected final String className;
 	protected final String methodName;
 	protected final Method method;
+	private volatile boolean reported;
 
 	public ReflectedMethod(@Nonnull final String className, @Nonnull final String methodName,
 			@Nullable final String obfMethodName, Class<?>... parameters) {
@@ -102,14 +104,44 @@ public class ReflectedMethod<R> {
 		return this.method != null;
 	}
 	
-	@SuppressWarnings("unchecked")
+	/**
+	 * Calls the method; {@code null} if it isn't there or throws (logged the first time). A caller unboxing the result
+	 * should use {@link #invokeOr} instead.
+	 */
+	@Nullable
 	public R invoke(Object ref, Object... parms) {
+		return this.invokeOr(null, ref, parms);
+	}
+
+	/**
+	 * Calls the method, or gives {@code fallback} if it isn't there, throws or returns {@code null}. A failure is
+	 * logged the first time, not each call: the method may be called every frame (a stack trace each call, and a
+	 * {@code null} unboxed by the caller, was what a throwing method did before).
+	 */
+	@SuppressWarnings("unchecked")
+	public R invokeOr(@Nullable final R fallback, Object ref, Object... parms) {
+		if (!isAvailable())
+			return fallback;
 		try {
-			return (R) this.method.invoke(ref, parms);
-		} catch (Exception e) {
-			e.printStackTrace();
+			final R result = (R) this.method.invoke(ref, parms);
+			return result == null ? fallback : result;
+		} catch (final InvocationTargetException e) {
+			this.reportOnce(e.getCause() == null ? e : e.getCause());
+		} catch (final Exception e) {
+			this.reportOnce(e);
 		}
-		return null;
+		return fallback;
+	}
+
+	private void reportOnce(@Nonnull final Throwable t) {
+		if (t instanceof VirtualMachineError)
+			throw (VirtualMachineError) t;
+		if (!this.reported) {
+			this.reported = true;
+			final String msg = String.format("Call to [%s::%s] failed; later failures aren't logged", this.className,
+					this.methodName);
+			LibBase.log().error(msg, t);
+		}
 	}
 
 	protected void check() {
