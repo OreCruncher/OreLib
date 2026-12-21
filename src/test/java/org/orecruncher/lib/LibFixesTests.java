@@ -103,6 +103,36 @@ public class LibFixesTests {
 		assertTrue(distinct > 200, "only " + distinct + " distinct values in byte 4 of each 8");
 	}
 
+	@Test
+	public void intsAndFloatsTakeTheGeneratorsHighBits() {
+		// xoroshiro128+'s low bits are its weakest; ints, floats and next(bits) took the low 32
+		final XorShiftRandom random = new XorShiftRandom(42);
+		final XorShiftRandom stream = new XorShiftRandom(42);
+		for (int i = 0; i < 100; i++) {
+			assertEquals((int) (stream.nextLong() >>> 32), random.nextInt());
+			assertEquals((stream.nextLong() >>> 40) * 0x1.0p-24f, random.nextFloat());
+			assertEquals(stream.nextLong() < 0, random.nextBoolean());
+		}
+	}
+
+	@Test
+	public void gaussiansUseAnExactLog() {
+		// MathStuff.log's approximation skewed the tails by up to 2%; replays the polar method with Math.log
+		final XorShiftRandom random = new XorShiftRandom(7);
+		final XorShiftRandom stream = new XorShiftRandom(7);
+		for (int i = 0; i < 100; i++) {
+			double v1, v2, s;
+			do {
+				v1 = 2 * stream.nextDouble() - 1;
+				v2 = 2 * stream.nextDouble() - 1;
+				s = v1 * v1 + v2 * v2;
+			} while (s >= 1 || s == 0);
+			final double multiplier = Math.sqrt(-2 * Math.log(s) / s);
+			assertEquals(v1 * multiplier, random.nextGaussian());
+			assertEquals(v2 * multiplier, random.nextGaussian());
+		}
+	}
+
 	public static final class Shield {
 		static int calls;
 

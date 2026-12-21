@@ -32,6 +32,8 @@ import java.lang.annotation.Target;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -306,14 +308,16 @@ public final class ConfigProcessor {
 		// The options in the order the class declares them, for the config screen and the file (Forge sorts them by
 		// name otherwise). The JVM gives a class's fields in declaration order, though the language doesn't promise it.
 		// Any property the category has beyond these (one only the file has) follows them.
+		// (A copy: Forge adds the file's other properties to the list it is given, and order stays the declared ones.)
 		if (category != null && !order.isEmpty())
-			config.getCategory(category).setPropertyOrder(order);
+			config.getCategory(category).setPropertyOrder(new ArrayList<>(order));
 
 		// Look for inner static classes with Category tags and recurse, in the order the class declares them, so the
 		// subcategories are made (and listed, on the config screen and in the file) in that order. javac writes a
 		// class's nested classes last declared first, and the JVM hands them back as written, so they are taken in
 		// reverse: ConfigProcessorTests fails should a compiler write them otherwise.
 		final Class<?>[] nested = clazz.getDeclaredClasses();
+		final Set<String> declared = new HashSet<>();
 		for (int i = nested.length - 1; i >= 0; i--) {
 			final Class<?> c = nested[i];
 			final Category annotation = c.getAnnotation(Category.class);
@@ -336,6 +340,7 @@ public final class ConfigProcessor {
 
 				setCategoryPath(c, s);
 				moves.categories.add(s.toLowerCase(Locale.ENGLISH));
+				declared.add(s.toLowerCase(Locale.ENGLISH));
 
 				final Comment com = c.getAnnotation(Comment.class);
 				if (com != null)
@@ -344,6 +349,21 @@ public final class ConfigProcessor {
 				process(config, s, c, parameters, moves);
 			}
 		}
+
+		// What only the file has (an option or a subcategory a version since dropped) stays in the file but off the
+		// config screen, where it showed as rows of its own
+		if (category != null && config.hasCategory(category))
+			hideUndeclared(config.getCategory(category), order, declared);
+	}
+
+	static void hideUndeclared(@Nonnull final ConfigCategory category, @Nonnull final Collection<String> options,
+			@Nonnull final Set<String> subcategories) {
+		for (final Property prop : category.values())
+			if (!options.contains(prop.getName()))
+				prop.setShowInGui(false);
+		for (final ConfigCategory child : category.getChildren())
+			if (!subcategories.contains(child.getQualifiedName().toLowerCase(Locale.ENGLISH)))
+				hideUndeclared(child, Collections.emptySet(), Collections.emptySet());
 	}
 
 	/**

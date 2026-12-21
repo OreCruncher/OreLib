@@ -63,7 +63,8 @@ import net.minecraftforge.fml.relauncher.SideOnly;
 @SideOnly(Side.CLIENT)
 public class TreeConfigEntries extends GuiConfigEntries {
 
-	// The sections open, by category path, for as long as the game runs
+	// The sections open, by mod and category path, for as long as the game runs (by path alone, a section of
+	// Dynamic Surroundings' and one of HUDs' with the same path opened and closed together)
 	private static final Set<String> EXPANDED = new HashSet<>();
 	private static final int INDENT = 12;
 	private static final int CONTROL_WIDTH = 160;
@@ -315,6 +316,12 @@ public class TreeConfigEntries extends GuiConfigEntries {
 	}
 
 
+	// A section's key among the open ones: its screen's mod and config, then its path
+	static String expandedKey(@Nullable final String modId, @Nullable final String configId,
+			@Nonnull final String path) {
+		return modId + ' ' + configId + ' ' + path;
+	}
+
 	/**
 	 * A category as a section header, with the options and subcategories in it.
 	 */
@@ -349,17 +356,19 @@ public class TreeConfigEntries extends GuiConfigEntries {
 
 		final HeaderElement element;
 		final List<IConfigEntry> children = new ArrayList<>();
+		private final String key;
 
 		public HeaderEntry(@Nonnull final GuiConfig owningScreen, @Nonnull final GuiConfigEntries owningEntryList,
 				@Nonnull final IConfigElement configElement) {
 			super(owningScreen, owningEntryList, configElement);
 			this.element = (HeaderElement) configElement;
+			this.key = expandedKey(owningScreen.modID, owningScreen.configID, this.element.path);
 			this.drawLabel = false;
 			this.toolTip = null; // The list draws it (ConfigTooltip)
 		}
 
 		boolean isExpanded() {
-			return EXPANDED.contains(this.element.path);
+			return EXPANDED.contains(this.key);
 		}
 
 		@Override
@@ -385,8 +394,8 @@ public class TreeConfigEntries extends GuiConfigEntries {
 				final int relativeX, final int relativeY) {
 			if (super.mousePressed(index, x, y, mouseEvent, relativeX, relativeY))
 				return true;
-			if (!EXPANDED.remove(this.element.path))
-				EXPANDED.add(this.element.path);
+			if (!EXPANDED.remove(this.key))
+				EXPANDED.add(this.key);
 			this.mc.getSoundHandler().playSound(PositionedSoundRecord.getMasterRecord(SoundEvents.UI_BUTTON_CLICK, 1.0F));
 			((TreeConfigEntries) this.owningEntryList).refresh();
 			return true;

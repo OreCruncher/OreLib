@@ -43,7 +43,7 @@ config fix.
   gets the default. A type change replaced the value with the default.
 - Each category keeps its options in the order the class declares them (3.7.0, `setPropertyOrder`): Forge's config
   screen and the file follow it, where Forge sorted them by name. It relies on the JVM giving fields in declaration
-  order (HotSpot does; the language doesn't promise it). A property only the file has comes after them. Subcategories too: javac writes nested classes
+  order (HotSpot does; the language doesn't promise it). A property only the file has comes after them, kept in the file but off the config screen (`showInGui` false), as is every property of a subcategory only the file has (`hideUndeclared`): a version since dropped them, and they showed as rows of their own. Subcategories too: javac writes nested classes
   last declared first, as the JVM hands them back, so they are taken in reverse (tested, should a compiler differ).
 - `ConfigProcessorTests` covers these, on a `Configuration` made without a file.
 - `@Slider` (3.7.0, `decimals` for a fraction): `process` notes each such option's language key (`sliderOf`), so
@@ -55,7 +55,8 @@ config fix.
   `addCategory` in the order to list them (rows of its own may go between), and returns a `ConfigTooltip.Decorator`
   for anything of its own on the labels and tooltips (Dynamic Surroundings' conflict marker and lines).
 - `TreeConfigEntries`: the categories as sections that fold open in place (open sections remembered for the game's
-  run), laid out flat so Forge makes every option's row; saving, undo and defaults go through every row, folded or
+  run, by the screen's mod and config and the section's path: by path alone, Dynamic Surroundings' and HUDs' sections
+  with the same path opened and closed together), laid out flat so Forge makes every option's row; saving, undo and defaults go through every row, folded or
   not. Forge's label and tooltip are turned off on each row by reflection (`ListEntryBase`'s `drawLabel`,
   `isValidValue`, `toolTip`) and drawn by the list in the 26.x line's colors; if Forge's fields can't be reached,
   its own stay (logged once).
@@ -169,6 +170,11 @@ config fix.
   as vanilla's `I18n` does, instead of throwing (on a server, where it is the lookup).
 - `Scheduler.schedule(Side.CLIENT, ...)` on a dedicated server returns `null`, as its javadoc says, instead of
   throwing for the missing `Minecraft` class (named in a nested class, loaded on the client only).
+- `XorShiftRandom` takes `nextInt`, `nextFloat` and `next(bits)` (so `nextInt(n)`, `nextBoolean`) from the
+  generator's high bits, as `nextDouble` does: xoroshiro128+'s low bits are its weakest, and they took the low 32.
+  Its Gaussians use `Math.log`; `MathStuff.log`, an approximation off by a few percent, skewed their tails. A seeded
+  generator gives other numbers than before 3.7.0 (Dynamic Surroundings' noise textures: the same noise, not the
+  same pattern).
 
 ## Client chunk cache (`lib/chunk`)
 - `ClientChunkCache` keeps a vanilla `ChunkCache` around the player (`PassThroughChunkCache`), built again when the

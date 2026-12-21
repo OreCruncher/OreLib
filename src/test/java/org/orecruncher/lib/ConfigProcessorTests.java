@@ -371,6 +371,32 @@ public class ConfigProcessorTests {
 		assertEquals(Arrays.asList("Zebra", "Apple", "Mango", "Kiwi"), names);
 	}
 
+	@Test
+	public void whatOnlyTheFileHasIsKeptButOffTheScreen() {
+		// An option and a subcategory a version since dropped showed as rows of their own
+		final Configuration config = new Configuration();
+		config.getCategory("order").put("Kiwi", new Property("Kiwi", "x", Property.Type.STRING));
+		config.getCategory("order.dropped").put("Old", new Property("Old", "1", Property.Type.INTEGER));
+		config.getCategory("order.dropped.deeper").put("Older", new Property("Older", "2", Property.Type.INTEGER));
+		ConfigProcessor.process(config, Ordered.class);
+		final ConfigCategory order = config.getCategory("order");
+		assertTrue(order.get("Zebra").showInGui());
+		assertTrue(order.get("Apple").showInGui());
+		assertFalse(order.get("Kiwi").showInGui());
+		assertEquals("x", order.get("Kiwi").getString());
+		assertFalse(config.getCategory("order.dropped").get("Old").showInGui());
+		assertFalse(config.getCategory("order.dropped.deeper").get("Older").showInGui());
+	}
+
+	@Test
+	public void declaredSubcategoriesStayOnTheScreen() {
+		final Configuration config = new Configuration();
+		ConfigProcessor.process(config, Nested.class);
+		ConfigProcessor.process(config, Nested.class);
+		assertTrue(config.getCategory("outer.zebra").get("A").showInGui());
+		assertTrue(config.getCategory("outer.mango").get("C").showInGui());
+	}
+
 	public static class Nested {
 		@Category("outer")
 		public static class outer {

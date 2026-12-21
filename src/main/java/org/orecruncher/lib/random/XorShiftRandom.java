@@ -25,8 +25,6 @@ package org.orecruncher.lib.random;
 
 import java.util.Random;
 
-import org.orecruncher.lib.math.MathStuff;
-
 /**
  * @see "http://xoroshiro.di.unimi.it/xoroshiro128plus.c"
  */
@@ -93,14 +91,16 @@ public final class XorShiftRandom extends Random {
 		return (nextLong() >>> 11) * DOUBLE_UNIT;
 	}
 
+	// xoroshiro128+'s low bits are its weakest (the lowest is a plain linear feedback register), so ints, floats and
+	// next(bits) take the high ones, as nextDouble does; they took the low 32 bits
 	@Override
 	public float nextFloat() {
-		return (nextInt() >>> 8) * FLOAT_UNIT;
+		return (nextLong() >>> 40) * FLOAT_UNIT;
 	}
 
 	@Override
 	public int nextInt() {
-		return (int) nextLong();
+		return (int) (nextLong() >>> 32);
 	}
 
 	// https://en.wikipedia.org/wiki/Marsaglia_polar_method
@@ -112,7 +112,8 @@ public final class XorShiftRandom extends Random {
 			s = v1 * v1 + v2 * v2;
 		} while (s >= 1 || s == 0);
 
-		final double multiplier = Math.sqrt(-2 * MathStuff.log(s) / s);
+		// Math.log: MathStuff.log's approximation skewed the tails, by up to 2% at 2 to 2.6 standard deviations
+		final double multiplier = Math.sqrt(-2 * Math.log(s) / s);
 		this.nextGaussian = v2 * multiplier;
 		this.hasGaussian = true;
 		return v1 * multiplier;
@@ -138,7 +139,7 @@ public final class XorShiftRandom extends Random {
 
 	@Override
 	protected int next(final int bits) {
-		return ((int) nextLong()) >>> (32 - bits);
+		return (int) (nextLong() >>> (64 - bits));
 	}
 
 	private static final ThreadLocal<XorShiftRandom> localRandom = new ThreadLocal<XorShiftRandom>() {
