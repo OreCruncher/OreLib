@@ -27,6 +27,7 @@ package org.orecruncher.lib;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
@@ -132,5 +133,28 @@ public class LibFixesTests {
 		assertTrue(!missing.isAvailable());
 		assertEquals(Boolean.TRUE, missing.invokeOr(Boolean.TRUE, null, 1));
 		assertNull(missing.invoke(null, 1));
+	}
+
+	@Test
+	public void theSharedColorsCantBeChanged() {
+		// add, blend and the three-factor scale changed Color.RED for every caller after
+		assertThrows(UnsupportedOperationException.class, () -> Color.RED.add(Color.BLUE));
+		assertThrows(UnsupportedOperationException.class, () -> Color.RED.add(0.1F, 0.1F, 0.1F));
+		assertThrows(UnsupportedOperationException.class, () -> Color.RED.blend(Color.BLUE, 0.5F));
+		assertThrows(UnsupportedOperationException.class, () -> Color.RED.scale(0.5F, 0.5F, 0.5F));
+		assertThrows(UnsupportedOperationException.class, () -> Color.RED.mix(Color.BLUE));
+		assertEquals(new Color(255, 0, 0), Color.RED);
+		// A copy changes as before
+		assertEquals(new Color(255, 0, 255), new Color(Color.RED).add(Color.BLUE));
+	}
+
+	@Test
+	public void aStrayPercentInATranslationIsNoThrow() {
+		final Translations translations = new Translations();
+		translations.put("test.stray", "100% sure");
+		translations.put("test.count", "%d left");
+		assertEquals("Format error: 100% sure", translations.format("test.stray"));
+		assertEquals("3 left", translations.format("test.count", 3));
+		assertEquals("test.missing", translations.format("test.missing"));
 	}
 }

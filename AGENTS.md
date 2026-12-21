@@ -151,6 +151,16 @@ config fix.
 - Initialize deletes what it made when compiling or linking fails, and the shader objects once linked; `isValid()` is
   false until it succeeds. `set(name, ResourceLocation)` points the sampler named at its unit (it never did), leaving
   the unit active as before.
+- `FrameBufferShader.render` pops what it pushed and binds the game's framebuffer and program again in a `finally`
+  (a shader that threw left them), and pushes only the viewport and matrix mode, as `GeneratedTexture` does.
+
+## Small fixes (3.7.0)
+- `Color.ImmutableColor` refuses every method that changes it (`add`, `blend`, the three-factor `scale` and `mix`
+  changed the shared constants, `Color.RED`, for every caller after); work on a copy, `new Color(Color.RED)`.
+- `Translations.format` answers "Format error: <text>" for a translation `String.format` can't take (a stray `%`),
+  as vanilla's `I18n` does, instead of throwing (on a server, where it is the lookup).
+- `Scheduler.schedule(Side.CLIENT, ...)` on a dedicated server returns `null`, as its javadoc says, instead of
+  throwing for the missing `Minecraft` class (named in a nested class, loaded on the client only).
 
 ## Client chunk cache (`lib/chunk`)
 - `ClientChunkCache` keeps a vanilla `ChunkCache` around the player (`PassThroughChunkCache`), built again when the
