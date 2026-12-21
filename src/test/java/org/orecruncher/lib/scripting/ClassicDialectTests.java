@@ -79,6 +79,23 @@ public class ClassicDialectTests {
     }
 
     @Test
+    public void aNotAfterAStrongerOperatorIsItsOperand() {
+        // The older engine (and this one, before) closed the * of "x * !b" before b was read: alone it didn't compile,
+        // and with something weaker to its left it compiled as "(c * a) == !b"
+        var engine = ScriptCompatibilityTests.engine();
+        assertEquals(2D, eval(engine, "2 * !FALSE"));
+        // Read now, but a minus before a name (the 26.x line's) takes numbers only, and ! gives a boolean
+        var minus = assertThrows(ScriptException.class, () -> engine.compile("-!FALSE"));
+        assertTrue(minus.getMessage().contains("Operand must be a number"), minus.getMessage());
+        assertEquals(true, eval(engine, "2 == 2 * !FALSE"));
+        assertEquals(true, eval(engine, "weather.isRaining && 3 * !weather.isThundering == 3"));
+        // ! stays as strong as +, weaker than *: a * after its operand is inside it, as before
+        assertEquals(true, eval(engine, "!0 * 5"));
+        assertEquals(6D, eval(engine, "6 / !FALSE * 0"), "6 / !(FALSE * 0)");
+        assertEquals(2D, eval(engine, "2 * !1 * 0"), "2 * !(1 * 0)");
+    }
+
+    @Test
     public void textThatIsNotANumberFailsTheCallByName() {
         var engine = ScriptCompatibilityTests.engine();
         // Folded as the script compiles, its argument constant

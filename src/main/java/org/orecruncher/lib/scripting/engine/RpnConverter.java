@@ -220,7 +220,13 @@ final class RpnConverter {
                 int currPrec = this.precedence(token.type());
                 boolean isRightAssoc = token.type().isRightAssociative();
 
-                while (!operatorStack.isEmpty() && operatorStack.peek().type().getPrecedence() != TokenType.NO_PRECEDENCE) {
+                // A prefix operator (! or a minus, always before its operand here) closes nothing before it: its
+                // operand isn't read yet. The classic dialect's ! is weaker than *, and popped the * of "x * !b"
+                // before its right operand ("Expected 2 operands"), or read "c == a * !b" as "(c * a) == !b", as
+                // OreLib's older engine did; it is "c == a * (!b)" now. The modern dialect's are its strongest
+                // operators, which never popped anything.
+                boolean prefix = token.type().isUnaryOperator();
+                while (!prefix && !operatorStack.isEmpty() && operatorStack.peek().type().getPrecedence() != TokenType.NO_PRECEDENCE) {
                     Token topOp = operatorStack.peek();
                     int topPrec = this.precedence(topOp.type());
 

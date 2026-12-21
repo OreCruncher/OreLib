@@ -157,6 +157,12 @@ true        !0 * 5
 true        !1 * 0
 true        !weather.isThundering == TRUE
 false       !weather.isRaining == TRUE
+true        1 + !FALSE == 2
+# A ! after *, / or a minus: the older engine closed the * before its right operand was read. The new engine reads
+# 2 * !FALSE as 2 * (!FALSE); where the older one compiled such a script anyway (2 == 2 * !FALSE as (2 * 2) == !FALSE)
+# the two differ: ClassicDialectTests.aNotAfterAStrongerOperatorIsItsOperand
+error       2 * !FALSE
+error       6 / !FALSE
 
 # --- Text
 'abcdef'    'abc' + 'def'

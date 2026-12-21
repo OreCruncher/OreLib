@@ -74,7 +74,9 @@ config fix.
   quotes, `def.`). `CLASSIC` is held to `compatibility.cases` by `ScriptCompatibilityTests`, as the older engine is
   by `ExpressionCompatibilityTests` (an `error` case may compile; an `evalerror` one may fail compiling instead:
   either reads false and 0). What it changes: the lexer (`=`, `<>`, `%`, exponents), `!` as strong as `+`
-  (`RpnConverter.precedence`), values combined by the left side's kind at a float's precision (`ClassicValues`,
+  (`RpnConverter.precedence`; a prefix `!` or minus closes no operator before it, so `2 * !b` is `2 * (!b)`: the
+  older engine closed the `*` first, refusing `2 * !b` and reading `c == a * !b` as `(c * a) == !b`, the one place
+  the two engines give a compiling script different answers), values combined by the left side's kind at a float's precision (`ClassicValues`,
   `Binary.from(..., dialect)`), names read with or without empty parentheses (`Compiler.classicNames`: 26.x's
   names are functions with no arguments, the older ones variables), and the older functions beside 26.x's
   (`ClassicFunctions`; `SIN` in degrees from OreLib's table, `math.sin` in radians). Game values reach scripts as
