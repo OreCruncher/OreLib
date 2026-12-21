@@ -134,6 +134,14 @@ config fix.
 - `MinecraftClock` looks its words up as it shows them: read once as the class loaded, a language chosen in game
   wasn't used. `JsonUtils.load` reads UTF-8 (it took the platform's charset, Cp1252 on Windows).
 
+## Generated textures (`lib/gfx/GeneratedTexture`)
+- `tryUpdateTexture()` draws the texture and says whether it was drawn: a throw from `render()`, the framebuffer or
+  the read back is logged and returns false, the texture left as it was (it was printed and the texture taken as
+  drawn, blank: Dynamic Surroundings: HUDs' light labels were invisible, never falling back to the font).
+  `updateTexture()` stays, for callers of before, calling it. The framebuffer is bound with its viewport (it was
+  passed `useDepth()` for that flag), and only the viewport and matrix mode are pushed (`GL_MATRIX_MODE`, an enum,
+  was in the mask and pushed fog and depth too, restored past `GlStateManager`'s cache).
+
 ## Shaders (`lib/gfx/shaders`)
 - `ShaderProgram` looks each uniform's location up once and keeps it (it asked the driver at every set, every frame),
   and sets vectors from their values (a direct buffer was made for each). A uniform the shaders declare but the driver

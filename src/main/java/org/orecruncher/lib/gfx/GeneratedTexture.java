@@ -29,6 +29,7 @@ import java.nio.IntBuffer;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
+import org.orecruncher.lib.LibLog;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GlStateManager;
@@ -86,72 +87,89 @@ public abstract class GeneratedTexture {
 		return true;
 	}
 
+	/**
+	 * Draws the texture again; a failure is logged and leaves the texture as it was. Kept for callers of before
+	 * 3.7.0: {@link #tryUpdateTexture()} says whether it was drawn.
+	 */
 	public void updateTexture() {
-		// Save the MC frame buffer and bind ours
+		this.tryUpdateTexture();
+	}
+
+	/**
+	 * Draws the texture again, and whether it was: false where render() or reading the result back threw (logged),
+	 * the texture left as it was. Both failures were printed and the texture taken as drawn, blank, so a caller
+	 * couldn't fall back to anything.
+	 */
+	public boolean tryUpdateTexture() {
+		// Save the MC frame buffer and bind ours, its viewport set to it: useDepth() was passed as that flag
 		final Framebuffer mcFrameBuffer = Minecraft.getMinecraft().getFramebuffer();
-		final Framebuffer blit = new Framebuffer(this.width, this.height, useDepth());
-		blit.framebufferClear();
-		blit.bindFramebuffer(useDepth());
-
-		final OpenGlState glState = OpenGlState.push();
-
-		// Backup attributes
-		GL11.glPushAttrib(GL11.GL_MATRIX_MODE | GL11.GL_VIEWPORT_BIT | GL11.GL_TRANSFORM_BIT);
-
-		// Backup matrices
-		GlStateManager.pushMatrix();
-		GlStateManager.matrixMode(GL11.GL_PROJECTION);
-		GlStateManager.pushMatrix();
-		GlStateManager.matrixMode(GL11.GL_MODELVIEW);
-		GlStateManager.pushMatrix();
-
-		// Set up 2D matrices
-		GlStateManager.matrixMode(GL11.GL_PROJECTION);
-		GlStateManager.loadIdentity();
-		GlStateManager.ortho(0.0D, getWidth(), getHeight(), 0.0D, 1000.0D, 3000.0D);
-		GlStateManager.matrixMode(GL11.GL_MODELVIEW);
-		GlStateManager.loadIdentity();
-		GlStateManager.translate(0.0F, 0.0F, -2000.0F);
-
-		GlStateManager.enableTexture2D();
-
+		Framebuffer blit = null;
 		try {
-			// Do the render supplied by a derived class
-			render();
-		} catch (final Exception ex) {
-			ex.printStackTrace();
-		}
+			// Throws where the driver can't make it (incomplete)
+			blit = new Framebuffer(this.width, this.height, useDepth());
+			blit.framebufferClear();
+			blit.bindFramebuffer(true);
 
-		// Restore matrices
-		GlStateManager.matrixMode(GL11.GL_MODELVIEW);
-		GlStateManager.popMatrix();
-		GlStateManager.matrixMode(GL11.GL_PROJECTION);
-		GlStateManager.popMatrix();
+			final OpenGlState glState = OpenGlState.push();
 
-		// Restore attributes
-		GlStateManager.popAttrib();
-		GlStateManager.popMatrix();
+			// Backup attributes: the viewport and the matrix mode (GL_MATRIX_MODE, an enum, not a bit, pushed fog and
+			// depth too, restored past GlStateManager's cache)
+			GL11.glPushAttrib(GL11.GL_VIEWPORT_BIT | GL11.GL_TRANSFORM_BIT);
 
-		OpenGlState.pop(glState);
+			// Backup matrices
+			GlStateManager.pushMatrix();
+			GlStateManager.matrixMode(GL11.GL_PROJECTION);
+			GlStateManager.pushMatrix();
+			GlStateManager.matrixMode(GL11.GL_MODELVIEW);
+			GlStateManager.pushMatrix();
 
-		// Copy the data into our texture and update
+			// Set up 2D matrices
+			GlStateManager.matrixMode(GL11.GL_PROJECTION);
+			GlStateManager.loadIdentity();
+			GlStateManager.ortho(0.0D, getWidth(), getHeight(), 0.0D, 1000.0D, 3000.0D);
+			GlStateManager.matrixMode(GL11.GL_MODELVIEW);
+			GlStateManager.loadIdentity();
+			GlStateManager.translate(0.0F, 0.0F, -2000.0F);
 
-		try {
+			GlStateManager.enableTexture2D();
+
+			try {
+				// Do the render supplied by a derived class
+				render();
+			} finally {
+				// Restore matrices
+				GlStateManager.matrixMode(GL11.GL_MODELVIEW);
+				GlStateManager.popMatrix();
+				GlStateManager.matrixMode(GL11.GL_PROJECTION);
+				GlStateManager.popMatrix();
+
+				// Restore attributes
+				GlStateManager.popAttrib();
+				GlStateManager.popMatrix();
+
+				OpenGlState.pop(glState);
+			}
+
+			// Copy the data into our texture and update
 			blit.bindFramebufferTexture();
 			final IntBuffer pixelBuffer = BufferUtils.createIntBuffer(getSize());
 			GlStateManager.glGetTexImage(GL11.GL_TEXTURE_2D, 0, GL12.GL_BGRA, GL12.GL_UNSIGNED_INT_8_8_8_8_REV,
 					pixelBuffer);
 			pixelBuffer.get(this.texture.getTextureData(), 0, pixelBuffer.remaining());
 			this.texture.updateDynamicTexture();
-		} catch (final Exception ex) {
-			ex.printStackTrace();
+			return true;
+		} catch (final VirtualMachineError fatal) {
+			throw fatal;
+		} catch (final Throwable t) {
+			LibLog.log().error(String.format("Unable to draw the generated texture %s", getClass().getName()), t);
+			return false;
 		} finally {
 			// Restore our state
-			blit.deleteFramebuffer();
+			if (blit != null)
+				blit.deleteFramebuffer();
 			if (mcFrameBuffer != null)
 				mcFrameBuffer.bindFramebuffer(true);
 		}
-
 	}
 
 	public abstract void render();
