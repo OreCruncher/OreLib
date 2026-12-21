@@ -119,7 +119,7 @@ final class RpnConverter {
                 } else if (prevToken.type() == TokenType.IDENTIFIER) {
                     // A name called that isn't a function's: named, with the nearest known name
                     ScriptException.throwException(token, String.format("Unexpected '(': Unable to locate function '%s'%s",
-                            prevToken.lexeme(), this.environment.suggestion(prevToken.lexeme())));
+                            prevToken.lexeme(), this.environment.functionHint(prevToken.lexeme())));
                 } else {
                     ScriptException.throwException(token, "Unexpected '(' (undefined function/typo?)");
                 }

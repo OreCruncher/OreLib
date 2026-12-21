@@ -88,4 +88,31 @@ public class NameSuggestionTests {
         assertEquals("", NameSuggestions.suggestion("diurnal.isDawnn", Arrays.asList("diurnal.isNight")));
         assertEquals(1, NameSuggestions.distance("abc", "abd", 3));
     }
+
+    @Test
+    public void aFunctionNamedWithoutItsParenthesesSaysSo() {
+        // It suggested itself: "Unable to locate variable 'weather.isRaining' (did you mean 'weather.isRaining'?)"
+        var engine = engine(ScriptDialect.MODERN);
+        for (var script : Arrays.asList("weather.isRaining", "!weather.isRaining", "1 +\n weather.isRaining")) {
+            var message = problem(engine, script);
+            assertTrue(message.contains("Unable to locate variable 'weather.isRaining': it is a function, called as 'weather.isRaining()'"), message);
+            assertFalse(message.contains("did you mean"), message);
+        }
+    }
+
+    @Test
+    public void aVariableCalledSaysSo() {
+        // The modern dialect's: the classic one reads a name with or without empty parentheses
+        var engine = engine(ScriptDialect.MODERN);
+        engine.define("def.SPOOKY_CHANCE", ConstantVariable.of(0.1D));
+        var message = problem(engine, "def.SPOOKY_CHANCE() > 0");
+        assertTrue(message.contains("Unable to locate function 'def.SPOOKY_CHANCE': it is a variable, used without '()'"), message);
+    }
+
+    @Test
+    public void theNameItselfIsNoSuggestion() {
+        assertEquals("", NameSuggestions.suggestion("Diurnal.IsDay", Arrays.asList("diurnal.isDay")));
+        assertEquals(" (did you mean 'diurnal.isNight'?)",
+                NameSuggestions.suggestion("diurnal.isNigh", Arrays.asList("diurnal.isNigh", "diurnal.isNight")));
+    }
 }
