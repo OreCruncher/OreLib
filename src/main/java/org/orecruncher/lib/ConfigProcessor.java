@@ -129,6 +129,10 @@ public final class ConfigProcessor {
 	// Each slider option's language key, with its annotation, as the options were processed
 	private static final Map<String, Slider> SLIDERS = new ConcurrentHashMap<>();
 
+	// Each enum option without a DefaultValue: its field's value as first processed, the class's own. Read again on a
+	// later process (a reload), the field held the player's choice, which became the default.
+	private static final Map<Field, Enum<?>> ENUM_DEFAULTS = new ConcurrentHashMap<>();
+
 	/**
 	 * The Slider of the option with this language key, of every options class processed; null if it has none
 	 */
@@ -221,7 +225,8 @@ public final class ConfigProcessor {
 						final boolean dv = StringUtils.isEmpty(defaultValue) ? false : Boolean.valueOf(defaultValue);
 						if (prop == null || (prop != null && prop.getType() != Property.Type.BOOLEAN)) {
 							cat.remove(property);
-							prop = new Property(property, Boolean.toString(dv), Property.Type.BOOLEAN);
+							prop = new Property(property, retyped(prop, Property.Type.BOOLEAN, Boolean.toString(dv)),
+									Property.Type.BOOLEAN);
 							cat.put(property, prop);
 						}
 						field.set(parameters, config.getBoolean(property, category, dv, comment));
@@ -237,7 +242,8 @@ public final class ConfigProcessor {
 								: Integer.valueOf(defaultValue);
 						if (prop == null || (prop != null && prop.getType() != Property.Type.INTEGER)) {
 							cat.remove(property);
-							prop = new Property(property, Integer.toString(dv), Property.Type.INTEGER);
+							prop = new Property(property, retyped(prop, Property.Type.INTEGER, Integer.toString(dv)),
+									Property.Type.INTEGER);
 							cat.put(property, prop);
 						}
 						field.set(parameters, config.getInt(property, category, dv, minInt, maxInt, comment));
@@ -254,7 +260,8 @@ public final class ConfigProcessor {
 								: Float.valueOf(defaultValue);
 						if (prop == null || (prop != null && prop.getType() != Property.Type.DOUBLE)) {
 							cat.remove(property);
-							prop = new Property(property, Float.toString(dv), Property.Type.DOUBLE);
+							prop = new Property(property, retyped(prop, Property.Type.DOUBLE, Float.toString(dv)),
+									Property.Type.DOUBLE);
 							cat.put(property, prop);
 						}
 						field.set(parameters, config.getFloat(property, category, dv, minFloat, maxFloat, comment));
@@ -342,7 +349,7 @@ public final class ConfigProcessor {
 	/**
 	 * An enum option, kept as text: the constant's name in lower case, matched ignoring case, with the names as the
 	 * property's valid values (the config screen cycles through them). Its default is DefaultValue's name or ordinal,
-	 * else the field's own value. A value saved as a number (the option was an int of ordinals) is taken as the
+	 * else the field's value the first time it is processed (the class's own, not a choice read into it since). A value saved as a number (the option was an int of ordinals) is taken as the
 	 * ordinal, so a config written then keeps its choice; one that names no constant gives the default.
 	 */
 	@SuppressWarnings("unchecked")
@@ -356,10 +363,14 @@ public final class ConfigProcessor {
 			names[i] = enumName(constants[i]);
 
 		Enum<?> dv = parseEnum(constants, defaultValue);
-		if (dv == null)
-			dv = (Enum<?>) field.get(parameters);
-		if (dv == null)
-			dv = constants[0];
+		if (dv == null) {
+			dv = ENUM_DEFAULTS.get(field);
+			if (dv == null) {
+				final Enum<?> own = (Enum<?>) field.get(parameters);
+				dv = own != null ? own : constants[0];
+				ENUM_DEFAULTS.put(field, dv);
+			}
+		}
 
 		final Property existing = cat.get(property);
 		if (existing != null && (existing.getType() != Property.Type.STRING || existing.isList())) {
@@ -373,6 +384,43 @@ public final class ConfigProcessor {
 			value = dv;
 		field.set(parameters, value);
 		cat.get(property).set(enumName(value));
+	}
+
+	/**
+	 * A saved value for an option whose type has changed (in place, or with a MovedFrom: int to float, say), as the
+	 * option's new type writes it; the fallback (the default) where it isn't one. The property was replaced by the
+	 * default, so the player's value was lost.
+	 */
+	@Nonnull
+	static String retyped(@Nullable final Property was, @Nonnull final Property.Type type,
+			@Nonnull final String fallback) {
+		if (was == null || was.isList() || StringUtils.isBlank(was.getString()))
+			return fallback;
+		final String text = was.getString().trim();
+		final double number;
+		if ("true".equalsIgnoreCase(text))
+			number = 1D;
+		else if ("false".equalsIgnoreCase(text))
+			number = 0D;
+		else {
+			try {
+				number = Double.parseDouble(text);
+			} catch (final NumberFormatException e) {
+				return fallback;
+			}
+			if (Double.isNaN(number) || Double.isInfinite(number))
+				return fallback;
+		}
+		switch (type) {
+		case BOOLEAN:
+			return Boolean.toString(number != 0D);
+		case INTEGER:
+			return Long.toString(Math.max(Integer.MIN_VALUE, Math.min(Integer.MAX_VALUE, Math.round(number))));
+		case DOUBLE:
+			return Float.toString((float) number);
+		default:
+			return fallback;
+		}
 	}
 
 	@Nonnull

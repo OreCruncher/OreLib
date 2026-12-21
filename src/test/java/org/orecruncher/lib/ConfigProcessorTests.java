@@ -120,6 +120,67 @@ public class ConfigProcessorTests {
 		assertSame(Style.DARK_ROUND, Enums.fx.other);
 	}
 
+	@Test
+	public void anEnumWithoutADefaultKeepsTheClasssOwnAfterAChoice() {
+		// Read from the field each time, the choice processed the first time became the default the second (a reload)
+		final Configuration config = enums(new Property("Other", "pixelated", Property.Type.STRING));
+		assertSame(Style.PIXELATED, Enums.fx.other);
+		ConfigProcessor.process(config, Enums.class);
+		assertSame(Style.PIXELATED, Enums.fx.other);
+		assertEquals("dark_round", config.getCategory("fx").get("Other").getDefault());
+		ConfigProcessor.process(new Configuration(), Enums.class);
+		assertSame(Style.DARK_ROUND, Enums.fx.other);
+	}
+
+	public static class Retyped {
+		@Category("fx")
+		@Comment("Effects")
+		public static class fx {
+			@Option("Strength")
+			@DefaultValue("0.5")
+			@Comment("Was an int option, a percent's place: retyped where it was")
+			public static float strength = 0.5F;
+
+			@Option("Range")
+			@DefaultValue("16")
+			@Comment("Was a float, moved and retyped")
+			@MovedFrom("Old Range")
+			public static int range = 16;
+
+			@Option("Enabled")
+			@DefaultValue("false")
+			@Comment("Was an int of 0 or 1")
+			public static boolean enabled = false;
+
+			@Option("Scale")
+			@DefaultValue("2.0")
+			@Comment("Text that isn't a number: the default")
+			public static float scale = 2F;
+		}
+	}
+
+	@Test
+	public void anOptionThatChangesItsTypeKeepsItsValue() {
+		Retyped.fx.strength = 0.5F;
+		Retyped.fx.range = 16;
+		Retyped.fx.enabled = false;
+		Retyped.fx.scale = 2F;
+		final Configuration config = new Configuration();
+		final ConfigCategory fx = config.getCategory("fx");
+		fx.put("Strength", new Property("Strength", "3", Property.Type.INTEGER));
+		fx.put("Old Range", new Property("Old Range", "23.6", Property.Type.DOUBLE));
+		fx.put("Enabled", new Property("Enabled", "1", Property.Type.INTEGER));
+		fx.put("Scale", new Property("Scale", "big", Property.Type.STRING));
+		ConfigProcessor.process(config, Retyped.class);
+		assertEquals(3F, Retyped.fx.strength);
+		assertEquals(Property.Type.DOUBLE, fx.get("Strength").getType());
+		assertEquals(24, Retyped.fx.range);
+		assertEquals(Property.Type.INTEGER, fx.get("Range").getType());
+		assertFalse(config.hasKey("fx", "Old Range"));
+		assertTrue(Retyped.fx.enabled);
+		assertEquals(2F, Retyped.fx.scale);
+	}
+
 	public static class Moved {
 		@Category("effects")
 		@Comment("Effects")

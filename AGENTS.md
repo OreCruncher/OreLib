@@ -28,7 +28,8 @@ config fix.
   reads back the same and is saved short.
 - An enum is saved as text: the constant's name in lower case, read ignoring case, with the names as the property's
   valid values (Forge's config screen cycles through them). `@DefaultValue` names the default (or gives its ordinal),
-  else the field's own value. A number saved by an int option of ordinals is read as the ordinal and rewritten as the
+  else the field's value as first processed (`ENUM_DEFAULTS`: read again on a reload, the field held the player's
+  choice, which became the default). A number saved by an int option of ordinals is read as the ordinal and rewritten as the
   name, so an option can go from int to enum without losing players' choices; a value naming no constant gives the
   default.
 - `@MovedFrom` (3.7.0): on an option, its old name (`value`) and category path (`category`), either left out where
@@ -37,6 +38,9 @@ config fix.
   its category once empty (unless it is still a processed category). Several options can move from one old option
   (Dynamic Surroundings' Special Effect Range became two), and an option can name several old places (repeated,
   tried in order: one moved twice). Removals wait until every option is processed.
+- An option whose type changed (in place, or moved with `@MovedFrom`: int to float, 0/1 to boolean) keeps its value,
+  converted (`retyped`: a float rounds to an int, a number to a boolean by being nonzero); one that isn't a number
+  gets the default. A type change replaced the value with the default.
 - Each category keeps its options in the order the class declares them (3.7.0, `setPropertyOrder`): Forge's config
   screen and the file follow it, where Forge sorted them by name. It relies on the JVM giving fields in declaration
   order (HotSpot does; the language doesn't promise it). A property only the file has comes after them. Subcategories too: javac writes nested classes
