@@ -84,15 +84,40 @@ public class ClassicDialectTests {
         // and with something weaker to its left it compiled as "(c * a) == !b"
         var engine = ScriptCompatibilityTests.engine();
         assertEquals(2D, eval(engine, "2 * !FALSE"));
-        // Read now, but a minus before a name (the 26.x line's) takes numbers only, and ! gives a boolean
-        var minus = assertThrows(ScriptException.class, () -> engine.compile("-!FALSE"));
-        assertTrue(minus.getMessage().contains("Operand must be a number"), minus.getMessage());
+        // A minus takes the boolean ! gives as 1 or 0, as the classic + and * do
+        assertEquals(-1D, eval(engine, "-!FALSE"));
         assertEquals(true, eval(engine, "2 == 2 * !FALSE"));
         assertEquals(true, eval(engine, "weather.isRaining && 3 * !weather.isThundering == 3"));
         // ! stays as strong as +, weaker than *: a * after its operand is inside it, as before
         assertEquals(true, eval(engine, "!0 * 5"));
         assertEquals(6D, eval(engine, "6 / !FALSE * 0"), "6 / !(FALSE * 0)");
         assertEquals(2D, eval(engine, "2 * !1 * 0"), "2 * !(1 * 0)");
+    }
+
+    @Test
+    public void aMinusOrNotReadsItsOperandAsTheClassicOperatorsDo() {
+        var engine = ScriptCompatibilityTests.engine();
+        // The 26.x line's conversions refused a boolean after a minus; the classic * took it as 1 or 0
+        assertEquals(-1D, eval(engine, "-weather.isRaining"));
+        assertEquals(0D, eval(engine, "-weather.isThundering"));
+        assertEquals(1D, eval(engine, "--TRUE"));
+        assertEquals(true, eval(engine, "-weather.isThundering == 0"), "not -0, below 0 as a float compares");
+        assertEquals(-5D, eval(engine, "-'5'"));
+        assertEquals(eval(engine, "0 - weather.rainIntensity"), eval(engine, "-weather.rainIntensity"), "at a float's precision");
+        // Text that isn't a number fails at the minus, folded as the script compiles or as it runs
+        var folded = assertThrows(ScriptException.class, () -> engine.compile("-'a'"));
+        assertTrue(folded.getMessage().contains("Operand of '-' is not a number"), folded.getMessage());
+        var running = assertThrows(ScriptException.class, () -> engine.compile("-dim.name").eval());
+        assertTrue(running.getMessage().contains("Operand of '-' is not a number"), running.getMessage());
+        // ! takes a value as a condition does: a number true unless 0, text only if it says TRUE
+        assertEquals(false, eval(engine, "!5"));
+        assertEquals(true, eval(engine, "!0"));
+        assertEquals(false, eval(engine, "!'true'"));
+        assertEquals(true, eval(engine, "!'yes'"));
+        assertEquals(true, eval(engine, "!dim.name"));
+        // The modern dialect keeps its own: no boolean after a minus
+        var modern = new ScriptEngine(ScriptDialect.MODERN);
+        assertThrows(ScriptException.class, () -> modern.compile("-true"));
     }
 
     @Test

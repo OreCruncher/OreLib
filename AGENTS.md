@@ -81,7 +81,9 @@ config fix.
   (`RpnConverter.precedence`; a prefix `!` or minus closes no operator before it, so `2 * !b` is `2 * (!b)`: the
   older engine closed the `*` first, refusing `2 * !b` and reading `c == a * !b` as `(c * a) == !b`, the one place
   the two engines give a compiling script different answers), values combined by the left side's kind at a float's precision (`ClassicValues`,
-  `Binary.from(..., dialect)`), names read with or without empty parentheses (`Compiler.classicNames`: 26.x's
+  `Binary.from(..., dialect)`; a prefix minus or `!` too, `Unary.from(..., dialect)`: a boolean negates as 1 or 0,
+  `-!FALSE` is -1, where 26.x's conversions refused it, and a minus is `0 - x`, never -0, which a float's compare put
+  below 0), names read with or without empty parentheses (`Compiler.classicNames`: 26.x's
   names are functions with no arguments, the older ones variables), and the older functions beside 26.x's
   (`ClassicFunctions`; `SIN` in degrees from OreLib's table, `math.sin` in radians). Game values reach scripts as
   floats: compared at a double's precision, 0.6 from the game wasn't 0.6 in a script.

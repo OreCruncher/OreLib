@@ -224,7 +224,7 @@ final class Compiler {
         // Fold operations on constants using the runtime code path
         // (Errors such as -true are reported at compile time since they would fail on every evaluation.)
         if (right instanceof Literal literal) {
-            var value = Unary.from(operator, right).eval();
+            var value = Unary.from(operator, right, this.environment.dialect()).eval();
             var folded = literalOf(value, literal.token());
             if (folded != null)
                 return folded;
@@ -247,7 +247,7 @@ final class Compiler {
             }
         }
 
-        return Unary.from(operator, right);
+        return Unary.from(operator, right, this.environment.dialect());
     }
 
     /**

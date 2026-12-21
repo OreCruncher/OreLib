@@ -28,6 +28,8 @@ package org.orecruncher.lib.scripting.engine.expression;
 
 import com.google.common.base.MoreObjects;
 import javax.annotation.Nonnull;
+import org.orecruncher.lib.scripting.engine.ClassicValues;
+import org.orecruncher.lib.scripting.engine.ScriptDialect;
 import org.orecruncher.lib.scripting.engine.ScriptException;
 import org.orecruncher.lib.scripting.engine.ScriptHelpers;
 import org.orecruncher.lib.scripting.engine.Token;
@@ -68,6 +70,37 @@ public final class Unary implements Expression {
     @Override
     public int hashCode() {
         return java.util.Objects.hash(this.operator, this.right, this.function);
+    }
+
+    /**
+     * The operator in a dialect: {@link ScriptDialect#CLASSIC} reads its operand as OreLib's older engine did
+     * ({@link ClassicValues}), as its binary operators do: a boolean negates as 1 or 0 ({@code -!FALSE} is -1), and
+     * {@code !} takes any value, a number true unless 0 and text only if it says TRUE
+     */
+    public static Unary from(Token operator, Expression right, ScriptDialect dialect) {
+        if (dialect != ScriptDialect.CLASSIC)
+            return from(operator, right);
+        return new Unary(operator, right, getClassicFunction(operator));
+    }
+
+    private static IUnaryOperationHandler getClassicFunction(Token operator) {
+        return switch (operator.type()) {
+            case NOT -> o -> !ClassicValues.asBoolean(o.eval());
+            case NEG -> o -> {
+                var value = o.eval();
+                try {
+                    // As 0 - x: -x gave -0.0 for FALSE or 0, which Float.compare puts below 0
+                    return ClassicValues.number(0F - ClassicValues.asNumber(value));
+                } catch (NumberFormatException e) {
+                    ScriptException.throwException(operator, String.format("Operand of '%s' is not a number", operator.lexeme()));
+                    return null;
+                }
+            };
+            default -> {
+                ScriptException.throwException(operator, String.format("Unknown unary operator type '%s'", operator.lexeme()));
+                yield null;
+            }
+        };
     }
 
     public static Unary from(Token operator, Expression right) {
