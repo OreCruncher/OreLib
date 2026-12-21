@@ -53,20 +53,10 @@ public final class ExecutionContext {
     private final List<VariableSet> variables = new ArrayList<>(8);
     private final Set<String> variableSetNames = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
 
-    // Successfully compiled scripts, keyed by script text
-    private final Map<String, Expression> expressions = new ConcurrentHashMap<>(32);
-    // Scripts that failed to compile with the current definitions, keyed by script text
-    private final Map<String, Expression> failedCompiles = new ConcurrentHashMap<>();
+    // What was compiled with the current definitions, replaced whole when they change (see Compiled)
+    private volatile Compiled compiled = new Compiled(0);
     // Runtime errors, keyed by script text, so a broken script run every tick logs only once (per definition change)
     private final LogThrottle<String> scriptFailures;
-
-    // Incremented whenever definitions change so that compile failures are retried with the new definitions
-    private volatile int generation;
-
-    // Why each script that failed to compile with the current definitions did, keyed by script text
-    private final Map<String, String> compileProblems = new ConcurrentHashMap<>();
-    // The scripts that have failed, compiling or evaluating, in the order they first did, for diagnostics
-    private final Set<String> failing = java.util.Collections.synchronizedSet(new java.util.LinkedHashSet<>());
 
     public ExecutionContext(final String contextName, IScriptLog logger) {
         this(contextName, logger, ScriptDialect.MODERN);
@@ -106,16 +96,18 @@ public final class ExecutionContext {
      */
     public Optional<String> compileProblem(final Script script) {
         Preconditions.checkNotNull(script);
-        this.getExpression(script);
-        return Optional.ofNullable(this.compileProblems.get(script.asString()));
+        var compiled = this.compiled;
+        this.getExpression(script, compiled);
+        return Optional.ofNullable(compiled.problems.get(script.asString()));
     }
 
     /**
      * The scripts that have failed, compiling or evaluating, in the order they first did
      */
     public List<String> failingScripts() {
-        synchronized (this.failing) {
-            return new ArrayList<>(this.failing);
+        var failing = this.compiled.failing;
+        synchronized (failing) {
+            return new ArrayList<>(failing);
         }
     }
 
@@ -151,10 +143,8 @@ public final class ExecutionContext {
     public void define(ScriptDefinitions definitions, ScriptDefinitions.Section functions, Consumer<String> problems) {
         Preconditions.checkNotNull(definitions);
         definitions.defineIn(this.engine, functions, problems);
-        // Compiled scripts hold the definitions they were compiled with. The generation moves first, so a compile
-        // begun with the old definitions doesn't put its result in the caches after they are cleared
+        // Compiled scripts hold the definitions they were compiled with: new caches, after the definitions are in
         this.onDefinitionsChanged();
-        this.expressions.clear();
     }
 
     public String getName() {
@@ -176,7 +166,7 @@ public final class ExecutionContext {
         Preconditions.checkNotNull(script);
         Object value;
         try {
-            value = this.getExpression(script).eval();
+            value = this.getExpression(script, this.compiled).eval();
         } catch (final ScriptException e) {
             this.reportScriptError(script, e);
             return false;
@@ -213,7 +203,7 @@ public final class ExecutionContext {
     public Optional<Object> eval(final Script script) {
         Preconditions.checkNotNull(script);
         try {
-            var func = this.getExpression(script);
+            var func = this.getExpression(script, this.compiled);
             return Optional.ofNullable(func.eval());
         } catch (final ScriptException e) {
             this.reportScriptError(script, e);
@@ -225,72 +215,90 @@ public final class ExecutionContext {
     }
 
     private void reportScriptError(final Script script, final ScriptException e) {
-        this.failing.add(script.asString());
+        this.compiled.failing.add(script.asString());
         this.scriptFailures.error(script.asString(), e, () -> e.getMessageForLogging(script.asString()));
     }
 
     private void reportUnexpectedError(final Script script, final Throwable t) {
-        this.failing.add(script.asString());
+        this.compiled.failing.add(script.asString());
         this.scriptFailures.error(script.asString(), t, "Error executing script: %s", script.asString());
     }
 
     private void onDefinitionsChanged() {
-        this.generation++;
-        this.failedCompiles.clear();
-        this.compileProblems.clear();
-        this.failing.clear();
+        // After the engine has the new definitions: a compile that takes these caches sees them
+        this.compiled = new Compiled(this.compiled.generation + 1);
         this.scriptFailures.reset();
     }
 
-    private Expression getExpression(final Script script) {
-        var gen = this.generation;
-        var cached = script.getCompiledExpression(this, gen);
+    private Expression getExpression(final Script script, final Compiled compiled) {
+        var cached = script.getCompiledExpression(this, compiled.generation);
         if (cached != null)
             return cached;
-        var compiled = this.generateExpression(script.asString(), gen);
-        script.setCompiledScript(this, gen, compiled);
-        return compiled;
+        var expression = this.generateExpression(script.asString(), compiled);
+        script.setCompiledScript(this, compiled.generation, expression);
+        return expression;
     }
 
-    // Kept only while the definitions it was compiled with are still the current ones
-    private void cache(Map<String, Expression> cache, String script, Expression expression, int gen) {
-        if (this.generation == gen)
-            cache.put(script, expression);
-    }
-
-    private Expression generateExpression(final String script, int gen) {
-        var cached = this.expressions.get(script);
+    private Expression generateExpression(final String script, final Compiled compiled) {
+        var cached = compiled.expressions.get(script);
         if (cached != null)
             return cached;
-        cached = this.failedCompiles.get(script);
+        cached = compiled.failed.get(script);
         if (cached != null)
             return cached;
 
         // The classic dialect's blank script is true: a sound or effect with no conditions always plays
         if (this.dialect() == ScriptDialect.CLASSIC && script.trim().isEmpty()) {
             Expression always = () -> Boolean.TRUE;
-            this.cache(this.expressions, script, always, gen);
+            compiled.expressions.put(script, always);
             return always;
         }
         try {
-            var compiled = this.engine.compile(script);
-            this.cache(this.expressions, script, compiled, gen);
-            return compiled;
+            var expression = this.engine.compile(script);
+            compiled.expressions.put(script, expression);
+            return expression;
         } catch (final ScriptException e) {
             var msg = e.getMessageForLogging(script);
             this.logger.error(e, "%s", msg);
             var error = e.asExpression();
-            this.cache(this.failedCompiles, script, error, gen);
-            this.compileProblems.put(script, e.getMessage());
-            this.failing.add(script);
+            compiled.failed(script, error, e.getMessage());
             return error;
         } catch (final Throwable t) {
             this.logger.error(t, "Error compiling script: %s", t.getMessage());
             var error = makeErrorFunction(t);
-            this.cache(this.failedCompiles, script, error, gen);
-            this.compileProblems.put(script, String.valueOf(t.getMessage()));
-            this.failing.add(script);
+            compiled.failed(script, error, String.valueOf(t.getMessage()));
             return error;
+        }
+    }
+
+    /**
+     * The scripts compiled with one set of definitions, and what failed with them. A change of definitions puts new
+     * ones in place, in one write, once the engine has them; a compile works with the ones it took as it began and
+     * keeps its result there. One begun before a change (with the old definitions, or a mix if the change came
+     * partway) so leaves its result, and its problem, in caches no longer used. Clearing shared caches instead, a
+     * compile that had checked the definitions were current could still store an old result after the clearing, kept
+     * from then on.
+     */
+    private static final class Compiled {
+        // Moved on each change, for the compiled expression each Script keeps
+        final int generation;
+        // Successfully compiled scripts, keyed by script text
+        final Map<String, Expression> expressions = new ConcurrentHashMap<>(32);
+        // Scripts that failed to compile, keyed by script text
+        final Map<String, Expression> failed = new ConcurrentHashMap<>();
+        // Why each script that failed to compile did, keyed by script text
+        final Map<String, String> problems = new ConcurrentHashMap<>();
+        // The scripts that have failed, compiling or evaluating, in the order they first did, for diagnostics
+        final Set<String> failing = java.util.Collections.synchronizedSet(new java.util.LinkedHashSet<>());
+
+        Compiled(final int generation) {
+            this.generation = generation;
+        }
+
+        void failed(final String script, final Expression error, final String problem) {
+            this.failed.put(script, error);
+            this.problems.put(script, problem);
+            this.failing.add(script);
         }
     }
 

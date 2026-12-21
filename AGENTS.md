@@ -100,6 +100,10 @@ config fix.
   (reported there, naming where), `failingScripts()` lists those that failed compiling or evaluating (the diagnostics'
   "BAD SCRIPT" lines), `evalAsString` gives a diagnostics line, `names()` every name defined in code. A failed
   evaluation is tried again the next time, and logged once until the definitions change (`ClassicContextTests`).
+- `ExecutionContext`'s caches of compiled scripts (and their problems, the failing list) are one object a change of
+  definitions replaces whole, once the engine has them (`Compiled`); a compile keeps its result in the caches it took
+  as it began. Clearing shared maps instead, a compile on another thread across a reload left its old result or
+  problem in them until the next one (`ExecutionContextReloadTests`; 26.x had the same).
 - A `def.` function is read in its engine's dialect for the names it uses (`ScriptEngine.definitionsUsed(script,
   dialect)`): read as the modern one, a classic function with `=` or `%` was an error and left out. A classic function
   given text that isn't a number (`ABS('q')`) fails naming itself and the argument, at the call.
