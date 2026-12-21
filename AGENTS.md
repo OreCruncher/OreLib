@@ -174,6 +174,15 @@ config fix.
   as vanilla's `I18n` does, instead of throwing (on a server, where it is the lookup).
 - `Scheduler.schedule(Side.CLIENT, ...)` on a dedicated server returns `null`, as its javadoc says, instead of
   throwing for the missing `Minecraft` class (named in a nested class, loaded on the client only).
+- `EventMonitor` (nothing of ours uses it) works: its listener was protected, which Forge's bus doesn't look at.
+  Public, it hears every event (its `T` erases to `Event`) and hands on only its type's, from the subclass's
+  `EventMonitor<RenderTickEvent>` or the `Class` constructor; one naming neither is refused (`EventMonitorTests`).
+- `XpUtil` (EnderIO's; nothing of ours uses it): a total past its table is the table's last level, 21863, the
+  highest whose total an int holds (it answered one past, and a bar went negative), found by binary search; a
+  player's total and an addition are worked out in long, so they no longer wrap negative (an addition near the top
+  was clamped to 0, taking it all away), with the bar's points rounded (`XpUtilTests`).
+- The older engine's `Tokenizer` strips whitespace as `Character.isWhitespace` has it: `String.trim` left an em
+  space (U+2003) at the end of a script, and it read past the end (`TokenizerTests`).
 - `XorShiftRandom` takes `nextInt`, `nextFloat` and `next(bits)` (so `nextInt(n)`, `nextBoolean`) from the
   generator's high bits, as `nextDouble` does: xoroshiro128+'s low bits are its weakest, and they took the low 32.
   Its Gaussians use `Math.log`; `MathStuff.log`, an approximation off by a few percent, skewed their tails. A seeded

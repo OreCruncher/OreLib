@@ -85,8 +85,20 @@ public final class Tokenizer implements Iterator<String> {
 	 *            The expression string.
 	 */
 	public Tokenizer(final String input, final Set<String> operators) {
-		this.input = input.trim();
+		this.input = strip(input);
 		this.operators = operators;
+	}
+
+	// Whitespace off both ends, as Character.isWhitespace has it: String.trim takes only what is at or below a space,
+	// so a script ending in another (an em space) had hasNext() true past its last token, and next() ran off the end
+	static String strip(final String input) {
+		int start = 0;
+		int end = input.length();
+		while (start < end && Character.isWhitespace(input.charAt(start)))
+			start++;
+		while (end > start && Character.isWhitespace(input.charAt(end - 1)))
+			end--;
+		return input.substring(start, end);
 	}
 
 	@Override
@@ -116,7 +128,8 @@ public final class Tokenizer implements Iterator<String> {
 		final StringBuilder token = new StringBuilder();
 		
 		char ch = this.input.charAt(this.pos);
-		while (Character.isWhitespace(ch) && this.pos < this.input.length()) {
+		// Never at the end: the input ends in something other than whitespace (strip)
+		while (Character.isWhitespace(ch)) {
 			ch = this.input.charAt(++this.pos);
 		}
 		

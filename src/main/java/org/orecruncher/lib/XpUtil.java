@@ -5,7 +5,6 @@ package org.orecruncher.lib;
 
 import javax.annotation.Nonnull;
 
-import org.orecruncher.LibBase;
 
 import net.minecraft.entity.player.EntityPlayer;
 
@@ -23,9 +22,9 @@ public class XpUtil {
 
 	/**
 	 * The highest level that can be converted into experience points that can be
-	 * stored as an {@link Integer}.
+	 * stored as an {@link Integer} (XpUtilTests checks it)
 	 */
-	private static final int MAX_LEVEL = 21862;
+	static final int MAX_LEVEL = 21863;
 	private static final int[] xpmap = new int[MAX_LEVEL + 1];
 
 	/**
@@ -71,13 +70,9 @@ public class XpUtil {
 	}
 
 	static {
-		int res = 0;
+		long res = 0;
 		for (int i = 0; i <= MAX_LEVEL; i++) {
-			if (res < 0) {
-				res = Integer.MAX_VALUE;
-				LibBase.log().warn("Internal XP calculation is wrong. Level " + i + " already maxes out.");
-			}
-			xpmap[i] = res;
+			xpmap[i] = (int) Math.min(res, Integer.MAX_VALUE);
 			res += getXpBarCapacity(i);
 		}
 	}
@@ -103,12 +98,14 @@ public class XpUtil {
 	 * @return The level a player with the given experience has.
 	 */
 	public static int getLevelForExperience(int experience) {
-		for (int i = 1; i < xpmap.length; i++) {
-			if (xpmap[i] > experience) {
-				return i - 1;
-			}
-		}
-		return xpmap.length;
+		// The highest level whose total is no more than the experience: past the table, its last level (it answered
+		// one past it, a level whose total read as Integer.MAX_VALUE, so the bar went negative)
+		if (experience <= 0)
+			return 0;
+		// The totals only rise (every level's bar holds at least 7), so a match is that level, a miss falls before the
+		// next one up
+		final int found = java.util.Arrays.binarySearch(xpmap, experience);
+		return found >= 0 ? found : -found - 2;
 	}
 
 	/**
@@ -118,11 +115,19 @@ public class XpUtil {
 	 *         bar) the given player has
 	 */
 	public static int getPlayerXP(@Nonnull EntityPlayer player) {
-		return (int) (getExperienceForLevel(player.experienceLevel) + (player.experience * player.xpBarCap()));
+		return total(getExperienceForLevel(player.experienceLevel), player.experience, player.xpBarCap());
+	}
+
+	// A level's total and its bar's points, in long and double: as a float sum, the bar's part was lost past some 16
+	// million, and the total went past Integer.MAX_VALUE to a negative number. The bar's points rounded: the bar is
+	// a fraction of its capacity, and 3 points of 7 read back as 2.9999...
+	static int total(final int forLevel, final float bar, final int barCapacity) {
+		return (int) Math.min(Integer.MAX_VALUE, forLevel + Math.round((double) bar * barCapacity));
 	}
 
 	public static void addPlayerXP(@Nonnull EntityPlayer player, int amount) {
-		final int experience = Math.max(0, getPlayerXP(player) + amount);
+		// In long: a large amount, or a player near the top, wrapped negative and was clamped to 0, taking it all away
+		final int experience = (int) Math.max(0, Math.min(Integer.MAX_VALUE, (long) getPlayerXP(player) + amount));
 		player.experienceTotal = experience;
 		player.experienceLevel = getLevelForExperience(experience);
 		final int expForLevel = getExperienceForLevel(player.experienceLevel);
