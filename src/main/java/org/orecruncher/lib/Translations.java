@@ -53,6 +53,7 @@ public class Translations {
 	 */
 	public static final String DEFAULT_LANGUAGE = "en_us";
 
+	// RLCraft's RLMixins shadows and assigns this field (a required mixin): keep its name and type, not static or final
 	private Map<String, String> lookup = new Object2ObjectOpenHashMap<>();
 
 	protected void merge(@Nonnull final InputStream stream) throws IOException {

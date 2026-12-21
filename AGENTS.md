@@ -175,6 +175,9 @@ config fix.
   changed the shared constants, `Color.RED`, for every caller after); work on a copy, `new Color(Color.RED)`.
 - `Translations.format` answers "Format error: <text>" for a translation `String.format` can't take (a stray `%`),
   as vanilla's `I18n` does, instead of throwing (on a server, where it is the lookup).
+- `Translations.lookup` is shadowed and assigned by RLCraft's RLMixins (its required "Chat Bubble Config
+  (DSurroundings)" mixin, `@Shadow private Map<String, String> lookup`): keep its name and type, an instance field,
+  not final, or RLCraft crashes at load (`TranslationsContractTests`).
 - `Scheduler.schedule(Side.CLIENT, ...)` on a dedicated server returns `null`, as its javadoc says, instead of
   throwing for the missing `Minecraft` class (named in a nested class, loaded on the client only).
 - `EventMonitor` (nothing of ours uses it) works: its listener was protected, which Forge's bus doesn't look at.
